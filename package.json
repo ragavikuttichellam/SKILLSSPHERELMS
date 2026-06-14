@@ -1,0 +1,22 @@
+{
+  "name": "skillsphere-lms",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
+    "build": "npm run build --workspace client",
+    "test": "npm test --workspace server && npm test --workspace client",
+    "lint": "npm run lint --workspace client && npm run lint --workspace server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.0.227",
+    "react-markdown": "^10.1.0"
+  }
+}

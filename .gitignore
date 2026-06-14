@@ -1,0 +1,119 @@
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime Data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage Directory
+coverage/
+
+# Build Output
+dist/
+build/
+.next/
+out/
+
+# Cache
+.cache/
+.parcel-cache/
+.eslintcache
+
+# IDE Files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Temporary Files
+tmp/
+temp/
+
+# MongoDB
+mongodb-data/
+
+# Uploads (Optional)
+uploads/
+public/uploads/
+
+# Certificates
+*.pem
+*.key
+*.crt
+
+# API Keys & Secrets
+config/secrets.json
+firebase-adminsdk.json
+serviceAccountKey.json
+
+# Generated Files
+*.tgz
+*.zip
+
+# Testing
+.nyc_output/
+
+# TypeScript
+*.tsbuildinfo
+
+# Vercel
+.vercel/
+
+# Netlify
+.netlify/
+
+# Render
+.render/
+
+# Railway
+.railway/
+
+# Docker
+docker-compose.override.yml
+
+# AI Project Files
+ai-cache/
+embeddings/
+vector-db/
+chroma/
+pinecone-cache/
+
+# Misc
+*.bak
+*.tmp
+*.old
+
+.env
+**/.env
+client/.env
+server/.env
+
+
+
+
+
+
+

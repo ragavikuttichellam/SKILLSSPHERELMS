@@ -1,0 +1,196 @@
+import { Router } from 'express';
+import { authenticate } from '../middleware/auth.middleware.js';
+import { Enrollment } from '../models/Enrollment.js';
+import { Application } from '../models/Application.js';
+import { Certificate } from '../models/Certificate.js';
+import { Payment } from '../models/Payment.js';
+import { Subscription } from '../models/Subscription.js';
+import { Job } from '../models/Job.js';
+
+const router = Router();
+
+router.get('/me', authenticate, (req, res) => {
+  res.json({ user: sanitizeUser(req.user) });
+});
+
+router.patch('/me', authenticate, async (req, res, next) => {
+  try {
+    const allowed = [
+      'name',
+      'avatarUrl',
+      'company',
+      'skills',
+      'education',
+      'experience',
+      'socialLinks',
+      'portfolioLinks'
+    ];
+    allowed.forEach((field) => {
+      if (req.body[field] !== undefined) req.user[field] = req.body[field];
+    });
+
+    if (req.body.settings) {
+      req.user.settings = {
+        ...req.user.settings,
+        ...req.body.settings
+      };
+    }
+
+    if (req.body.resume) {
+      req.user.resume = {
+        ...req.user.resume,
+        ...req.body.resume
+      };
+    }
+
+    await req.user.save();
+    res.json({ user: sanitizeUser(req.user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/me/change-password', authenticate, async (req, res, next) => {
+  try {
+    const { currentPassword, nextPassword } = req.body;
+    const freshUser = await req.user.constructor.findById(req.user.id).select('+passwordHash');
+    const valid = await freshUser.verifyPassword(currentPassword || '');
+    if (!valid) return res.status(400).json({ message: 'Current password is incorrect' });
+    await freshUser.setPassword(nextPassword || '');
+    await freshUser.save();
+    res.json({ message: 'Password updated' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/me/learning', authenticate, async (req, res, next) => {
+  try {
+    const enrollments = await Enrollment.find({ student: req.user.id })
+      .populate({
+        path: 'course',
+        select: 'title slug category level price premium thumbnailUrl lessons trainer',
+        populate: { path: 'trainer', select: 'name avatarUrl' }
+      })
+      .sort('-lastViewedAt');
+
+    res.json(enrollments);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/me/recently-viewed', authenticate, async (req, res, next) => {
+  try {
+    await req.user.populate({
+      path: 'recentViewedCourses.course',
+      select: 'title slug thumbnailUrl level category'
+    });
+    res.json(req.user.recentViewedCourses);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/me/applications', authenticate, async (req, res, next) => {
+  try {
+    const applications = await Application.find({ student: req.user.id })
+      .populate('job', 'title companyName location status slug')
+      .sort('-createdAt');
+    res.json(applications);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/me/applications/:id/withdraw', authenticate, async (req, res, next) => {
+  try {
+    const application = await Application.findOneAndUpdate(
+      { _id: req.params.id, student: req.user.id },
+      { status: 'withdrawn' },
+      { new: true }
+    ).populate('job', 'title companyName location status slug');
+
+    if (!application) return res.status(404).json({ message: 'Application not found' });
+    res.json(application);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/me/saved-jobs', authenticate, async (req, res, next) => {
+  try {
+    await req.user.populate({
+      path: 'savedJobs',
+      select: 'title slug companyName location remote skills salaryRange status'
+    });
+    res.json(req.user.savedJobs.filter((job) => job.status === 'approved'));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/me/saved-jobs/:id', authenticate, async (req, res, next) => {
+  try {
+    const job = await Job.findOne({ _id: req.params.id, status: 'approved' }).select('_id');
+    if (!job) return res.status(404).json({ message: 'Job not found' });
+    req.user.savedJobs.addToSet(job._id);
+    await req.user.save();
+    res.status(201).json({ savedJobIds: req.user.savedJobs });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/me/saved-jobs/:id', authenticate, async (req, res, next) => {
+  try {
+    req.user.savedJobs.pull(req.params.id);
+    await req.user.save();
+    res.json({ savedJobIds: req.user.savedJobs });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/me/certificates', authenticate, async (req, res, next) => {
+  try {
+    const certificates = await Certificate.find({ user: req.user.id })
+      .populate('course', 'title slug')
+      .sort('-issuedAt');
+    res.json(certificates);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/me/billing', authenticate, async (req, res, next) => {
+  try {
+    const [payments, subscription] = await Promise.all([
+      Payment.find({ user: req.user.id }).sort('-createdAt'),
+      Subscription.findOne({ user: req.user.id }).sort('-createdAt')
+    ]);
+    res.json({ payments, subscription });
+  } catch (error) {
+    next(error);
+  }
+});
+
+export default router;
+
+function sanitizeUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    avatarUrl: user.avatarUrl,
+    company: user.company,
+    skills: user.skills,
+    education: user.education,
+    experience: user.experience,
+    socialLinks: user.socialLinks,
+    portfolioLinks: user.portfolioLinks,
+    settings: user.settings,
+    resume: user.resume
+  };
+}
