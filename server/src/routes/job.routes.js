@@ -1,10 +1,27 @@
 import { Router } from 'express';
+import { body, validationResult } from 'express-validator';
 import { Job } from '../models/Job.js';
 import { Application } from '../models/Application.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 import { ROLES } from '../constants/roles.js';
 import slugify from 'slugify';
+
 const router = Router();
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function makeSlug(title) {
+  return slugify(title, { lower: true, strict: true });
+}
+
+const jobValidation = [
+  body('title').trim().notEmpty().withMessage('Title is required'),
+  body('companyName').trim().notEmpty().withMessage('Company name is required'),
+  body('type').optional().isIn(['full-time', 'part-time', 'contract', 'internship']),
+  body('remote').optional().isBoolean(),
+];
+
+// ── Routes ────────────────────────────────────────────────────────────────────
 
 router.get('/', async (req, res, next) => {
   try {
@@ -33,7 +50,9 @@ router.get('/recruiter/dashboard/summary', authenticate, authorize(ROLES.RECRUIT
     const filter = req.user.role === ROLES.ADMIN ? {} : { recruiter: req.user.id };
     const jobs = await Job.find(filter).sort('-createdAt');
     const jobIds = jobs.map((job) => job.id);
-    const applications = jobIds.length ? await Application.find({ job: { $in: jobIds } }).populate('job', 'title') : [];
+    const applications = jobIds.length
+      ? await Application.find({ job: { $in: jobIds } }).populate('job', 'title')
+      : [];
 
     res.json({
       jobs,
@@ -48,7 +67,8 @@ router.get('/recruiter/dashboard/summary', authenticate, authorize(ROLES.RECRUIT
 
 router.get('/:slug', async (req, res, next) => {
   try {
-    const job = await Job.findOne({ slug: req.params.slug, status: 'approved' }).populate('recruiter', 'name company');
+    const job = await Job.findOne({ slug: req.params.slug, status: 'approved' })
+      .populate('recruiter', 'name company');
     if (!job) return res.status(404).json({ message: 'Job not found' });
     res.json(job);
   } catch (error) {
@@ -56,9 +76,30 @@ router.get('/:slug', async (req, res, next) => {
   }
 });
 
-router.post('/', authenticate, authorize(ROLES.RECRUITER, ROLES.ADMIN), async (req, res, next) => {
+// FIX: merged both router.post('/') into one handler with slug + validation + field allowlist
+router.post('/', authenticate, authorize(ROLES.RECRUITER, ROLES.ADMIN), jobValidation, async (req, res, next) => {
   try {
-    const job = await Job.create({ ...req.body, recruiter: req.user.id });
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+    const { title, companyName, description, type, location, remote, skills, salaryRange } = req.body;
+
+    const slug = makeSlug(title);
+
+    const job = await Job.create({
+      title,
+      companyName,
+      description,
+      type,
+      location,
+      remote,
+      skills,
+      salaryRange,
+      slug,
+      recruiter: req.user.id,
+      status: 'pending'   // always pending — admin must approve
+    });
+
     res.status(201).json(job);
   } catch (error) {
     next(error);
@@ -95,19 +136,6 @@ router.get('/:id/applicants', authenticate, authorize(ROLES.RECRUITER, ROLES.ADM
   } catch (error) {
     next(error);
   }
-});
-
-router.post('/', authenticate, async (req, res) => {
-  const job = await Job.create({
-    ...req.body,
-    slug: slugify(req.body.title, {
-      lower: true,
-      strict: true
-    }),
-    recruiter: req.user.id
-  });
-
-  res.status(201).json(job);
 });
 
 export default router;

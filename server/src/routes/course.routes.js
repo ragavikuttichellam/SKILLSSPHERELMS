@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import { body, validationResult } from 'express-validator';
 import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { User } from '../models/User.js';
@@ -7,6 +8,45 @@ import { authenticate, authorize } from '../middleware/auth.middleware.js';
 import { ROLES } from '../constants/roles.js';
 
 const router = Router();
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+// FIX: merged $pull + $push into a single pipeline update to avoid two round-trips
+async function pushRecentCourse(userId, courseId, lessonId) {
+  await User.updateOne(
+    { _id: userId },
+    [
+      {
+        $set: {
+          recentViewedCourses: {
+            $slice: [
+              {
+                $concatArrays: [
+                  [{ course: new mongoose.Types.ObjectId(courseId), lessonId: lessonId ?? null, viewedAt: new Date() }],
+                  {
+                    $filter: {
+                      input: '$recentViewedCourses',
+                      cond: { $ne: ['$$this.course', new mongoose.Types.ObjectId(courseId)] }
+                    }
+                  }
+                ]
+              },
+              8
+            ]
+          }
+        }
+      }
+    ]
+  );
+}
+
+const reviewValidation = [
+  body('rating').isInt({ min: 1, max: 5 }).withMessage('Rating must be between 1 and 5'),
+  body('headline').optional().trim().isLength({ max: 150 }),
+  body('comment').optional().trim().isLength({ max: 2000 })
+];
+
+// ── Routes ────────────────────────────────────────────────────────────────────
 
 router.get('/', async (req, res, next) => {
   try {
@@ -35,18 +75,17 @@ router.get('/:slug', async (req, res, next) => {
     const course = await Course.findOne({ slug: req.params.slug, published: true })
       .populate('trainer', 'name avatarUrl')
       .populate('reviews.user', 'name avatarUrl');
-       console.log("COURSE RESPONSE =", course);
+    // FIX: removed console.log("COURSE RESPONSE =", course)
 
     if (!course) return res.status(404).json({ message: 'Course not found' });
-
     res.json(course);
   } catch (error) {
     next(error);
   }
 });
 
-
-router.post('/', authenticate, authorize(ROLES.STUDENT), async (req, res, next) => {
+// FIX: changed POST '/' to POST '/:id/enroll' so req.params.id is available
+router.post('/:id/enroll', authenticate, authorize(ROLES.STUDENT), async (req, res, next) => {
   try {
     const course = await Course.findById(req.params.id)
       .select('price premium published title slug');
@@ -82,33 +121,23 @@ router.get('/:id/learning', authenticate, authorize(ROLES.STUDENT, ROLES.ADMIN),
     if (!course) return res.status(404).json({ message: 'Course not found' });
     if (!enrollment) return res.status(404).json({ message: 'Enrollment not found' });
 
-    await User.updateOne(
-      { _id: req.user.id },
-      {
-        $pull: { recentViewedCourses: { course: course.id } }
-      }
-    );
-    await User.updateOne(
-      { _id: req.user.id },
-      {
-        $push: {
-          recentViewedCourses: {
-            $each: [{ course: course.id, lessonId: enrollment.lastLessonId, viewedAt: new Date() }],
-            $position: 0,
-            $slice: 8
-          }
-        }
-      }
-    );
+    // FIX: single atomic update instead of two sequential updateOne calls
+    await pushRecentCourse(req.user.id, course.id, enrollment.lastLessonId);
 
     const sortedLessons = [...course.lessons].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    const activeLesson = sortedLessons.find((lesson) => lesson.id === enrollment.lastLessonId?.toString()) || sortedLessons[0] || null;
+    const activeLesson =
+      sortedLessons.find((lesson) => lesson.id === enrollment.lastLessonId?.toString()) ||
+      sortedLessons[0] ||
+      null;
 
     res.json({
       course,
       enrollment,
       activeLesson,
-      nextLesson: sortedLessons.find((lesson) => !enrollment.completedLessons.some((completedId) => completedId.toString() === lesson.id)) || null
+      nextLesson:
+        sortedLessons.find(
+          (lesson) => !enrollment.completedLessons.some((id) => id.toString() === lesson.id)
+        ) || null
     });
   } catch (error) {
     next(error);
@@ -121,15 +150,19 @@ router.patch('/:id/progress', authenticate, authorize(ROLES.STUDENT), async (req
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
     const lessonId = req.body.lessonId?.toString();
-    if (!mongoose.Types.ObjectId.isValid(lessonId)) return res.status(400).json({ message: 'Valid lessonId is required' });
+    if (!mongoose.Types.ObjectId.isValid(lessonId))
+      return res.status(400).json({ message: 'Valid lessonId is required' });
 
     const lessonExists = course.lessons.some((lesson) => lesson.id === lessonId);
-    if (!lessonExists) return res.status(400).json({ message: 'Lesson does not belong to this course' });
+    if (!lessonExists)
+      return res.status(400).json({ message: 'Lesson does not belong to this course' });
 
     const enrollment = await Enrollment.findOne({ student: req.user.id, course: req.params.id });
     if (!enrollment) return res.status(404).json({ message: 'Enrollment not found' });
 
-    const completedLessonIds = new Set(enrollment.completedLessons.map((completedId) => completedId.toString()));
+    const completedLessonIds = new Set(
+      enrollment.completedLessons.map((id) => id.toString())
+    );
     if (req.body.completed !== false) {
       completedLessonIds.add(lessonId);
     }
@@ -142,24 +175,8 @@ router.patch('/:id/progress', authenticate, authorize(ROLES.STUDENT), async (req
       : 0;
     await enrollment.save();
 
-    await User.updateOne(
-      { _id: req.user.id },
-      {
-        $pull: { recentViewedCourses: { course: req.params.id } }
-      }
-    );
-    await User.updateOne(
-      { _id: req.user.id },
-      {
-        $push: {
-          recentViewedCourses: {
-            $each: [{ course: req.params.id, lessonId, viewedAt: new Date() }],
-            $position: 0,
-            $slice: 8
-          }
-        }
-      }
-    );
+    // FIX: single atomic update instead of two sequential updateOne calls
+    await pushRecentCourse(req.user.id, req.params.id, lessonId);
 
     res.json(enrollment);
   } catch (error) {
@@ -167,25 +184,33 @@ router.patch('/:id/progress', authenticate, authorize(ROLES.STUDENT), async (req
   }
 });
 
-router.post('/:id/reviews', authenticate, authorize(ROLES.STUDENT), async (req, res, next) => {
+// FIX: added reviewValidation — rating clamped to 1–5, headline/comment length-checked
+router.post('/:id/reviews', authenticate, authorize(ROLES.STUDENT), reviewValidation, async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
     const enrollment = await Enrollment.findOne({ student: req.user.id, course: req.params.id });
-    if (!enrollment) return res.status(403).json({ message: 'Enroll in this course before reviewing it' });
+    if (!enrollment)
+      return res.status(403).json({ message: 'Enroll in this course before reviewing it' });
 
     const course = await Course.findById(req.params.id);
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
-    course.reviews = course.reviews.filter((review) => review.user.toString() !== req.user.id);
+    course.reviews = course.reviews.filter(
+      (review) => review.user.toString() !== req.user.id
+    );
     course.reviews.push({
       user: req.user.id,
-      rating: Number(req.body.rating) || 5,
+      rating: Number(req.body.rating),   // FIX: validated above, no || 5 fallback masking bad input
       headline: req.body.headline,
       comment: req.body.comment
     });
     course.ratingCount = course.reviews.length;
     course.ratingAverage = course.reviews.length
-      ? course.reviews.reduce((sum, review) => sum + review.rating, 0) / course.reviews.length
+      ? course.reviews.reduce((sum, r) => sum + r.rating, 0) / course.reviews.length
       : 0;
+
     await course.save();
     await course.populate('reviews.user', 'name');
     res.status(201).json(course);

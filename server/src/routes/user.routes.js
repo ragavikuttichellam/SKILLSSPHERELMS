@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { authenticate } from '../middleware/auth.middleware.js';
+import { body, validationResult } from 'express-validator';
+import { authenticate, requireFullUser } from '../middleware/auth.middleware.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { Application } from '../models/Application.js';
 import { Certificate } from '../models/Certificate.js';
@@ -9,38 +10,29 @@ import { Job } from '../models/Job.js';
 
 const router = Router();
 
+// Routes that only READ req.user fields from the JWT payload need only `authenticate`.
+// Routes that call req.user.save() or req.user.populate() need `requireFullUser`
+// because the lean JWT object doesn't have Mongoose methods.
+
 router.get('/me', authenticate, (req, res) => {
   res.json({ user: sanitizeUser(req.user) });
 });
 
-router.patch('/me', authenticate, async (req, res, next) => {
+router.patch('/me', authenticate, requireFullUser, async (req, res, next) => {
   try {
     const allowed = [
-      'name',
-      'avatarUrl',
-      'company',
-      'skills',
-      'education',
-      'experience',
-      'socialLinks',
-      'portfolioLinks'
+      'name', 'avatarUrl', 'company', 'skills',
+      'education', 'experience', 'socialLinks', 'portfolioLinks'
     ];
     allowed.forEach((field) => {
       if (req.body[field] !== undefined) req.user[field] = req.body[field];
     });
 
     if (req.body.settings) {
-      req.user.settings = {
-        ...req.user.settings,
-        ...req.body.settings
-      };
+      req.user.settings = { ...req.user.settings, ...req.body.settings };
     }
-
     if (req.body.resume) {
-      req.user.resume = {
-        ...req.user.resume,
-        ...req.body.resume
-      };
+      req.user.resume = { ...req.user.resume, ...req.body.resume };
     }
 
     await req.user.save();
@@ -50,19 +42,32 @@ router.patch('/me', authenticate, async (req, res, next) => {
   }
 });
 
-router.post('/me/change-password', authenticate, async (req, res, next) => {
-  try {
-    const { currentPassword, nextPassword } = req.body;
-    const freshUser = await req.user.constructor.findById(req.user.id).select('+passwordHash');
-    const valid = await freshUser.verifyPassword(currentPassword || '');
-    if (!valid) return res.status(400).json({ message: 'Current password is incorrect' });
-    await freshUser.setPassword(nextPassword || '');
-    await freshUser.save();
-    res.json({ message: 'Password updated' });
-  } catch (error) {
-    next(error);
+router.post(
+  '/me/change-password',
+  authenticate,
+  body('nextPassword')
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+    .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
+    .matches(/[0-9]/).withMessage('Password must contain at least one number'),
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+
+      const { currentPassword, nextPassword } = req.body;
+      // Always fetch a fresh document with passwordHash — never trust the cached req.user for auth ops.
+      const freshUser = await req.user.constructor.findById(req.user.id).select('+passwordHash');
+      const valid = await freshUser.verifyPassword(currentPassword || '');
+      if (!valid) return res.status(400).json({ message: 'Current password is incorrect' });
+
+      await freshUser.setPassword(nextPassword);
+      await freshUser.save();
+      res.json({ message: 'Password updated' });
+    } catch (error) {
+      next(error);
+    }
   }
-});
+);
 
 router.get('/me/learning', authenticate, async (req, res, next) => {
   try {
@@ -73,14 +78,13 @@ router.get('/me/learning', authenticate, async (req, res, next) => {
         populate: { path: 'trainer', select: 'name avatarUrl' }
       })
       .sort('-lastViewedAt');
-
     res.json(enrollments);
   } catch (error) {
     next(error);
   }
 });
 
-router.get('/me/recently-viewed', authenticate, async (req, res, next) => {
+router.get('/me/recently-viewed', authenticate, requireFullUser, async (req, res, next) => {
   try {
     await req.user.populate({
       path: 'recentViewedCourses.course',
@@ -110,7 +114,6 @@ router.patch('/me/applications/:id/withdraw', authenticate, async (req, res, nex
       { status: 'withdrawn' },
       { new: true }
     ).populate('job', 'title companyName location status slug');
-
     if (!application) return res.status(404).json({ message: 'Application not found' });
     res.json(application);
   } catch (error) {
@@ -118,7 +121,7 @@ router.patch('/me/applications/:id/withdraw', authenticate, async (req, res, nex
   }
 });
 
-router.get('/me/saved-jobs', authenticate, async (req, res, next) => {
+router.get('/me/saved-jobs', authenticate, requireFullUser, async (req, res, next) => {
   try {
     await req.user.populate({
       path: 'savedJobs',
@@ -130,7 +133,7 @@ router.get('/me/saved-jobs', authenticate, async (req, res, next) => {
   }
 });
 
-router.post('/me/saved-jobs/:id', authenticate, async (req, res, next) => {
+router.post('/me/saved-jobs/:id', authenticate, requireFullUser, async (req, res, next) => {
   try {
     const job = await Job.findOne({ _id: req.params.id, status: 'approved' }).select('_id');
     if (!job) return res.status(404).json({ message: 'Job not found' });
@@ -142,7 +145,7 @@ router.post('/me/saved-jobs/:id', authenticate, async (req, res, next) => {
   }
 });
 
-router.delete('/me/saved-jobs/:id', authenticate, async (req, res, next) => {
+router.delete('/me/saved-jobs/:id', authenticate, requireFullUser, async (req, res, next) => {
   try {
     req.user.savedJobs.pull(req.params.id);
     await req.user.save();
@@ -191,6 +194,8 @@ function sanitizeUser(user) {
     socialLinks: user.socialLinks,
     portfolioLinks: user.portfolioLinks,
     settings: user.settings,
-    resume: user.resume
+    resume: user.resume,
+    enrolledCourses: user.enrolledCourses,  // needed by Dashboard
+    savedJobs: user.savedJobs               // needed by Jobs view
   };
 }

@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import authReducer, { finishAuthInitialization, loadSession } from './authSlice';
 
 describe('authSlice', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
   it('marks the user authenticated after a successful session load', () => {
+    const user = { id: 'u1', role: 'student' };
     const initialState = {
       user: null,
       isAuthenticated: false,
@@ -12,12 +16,13 @@ describe('authSlice', () => {
       error: null
     };
 
+    // loadSession.fulfilled expects (payload, requestId, arg) — not a nested object.
     const nextState = authReducer(
       initialState,
-      loadSession.fulfilled({ user: { id: 'u1', role: 'student' } }.user, 'request-id')
+      loadSession.fulfilled(user, 'request-id', undefined)
     );
 
-    expect(nextState.user).toEqual({ id: 'u1', role: 'student' });
+    expect(nextState.user).toEqual(user);
     expect(nextState.isAuthenticated).toBe(true);
     expect(nextState.isInitializing).toBe(false);
     expect(nextState.isInitialized).toBe(true);
@@ -46,9 +51,11 @@ describe('authSlice', () => {
       error: null
     };
 
+    // loadSession.rejected expects (error, requestId, arg, rejectedValue).
+    // Pass a serializable error message, not a raw Error object.
     const nextState = authReducer(
       initialState,
-      loadSession.rejected(new Error('Unauthorized'), 'request-id')
+      loadSession.rejected(null, 'request-id', undefined, 'Unauthorized')
     );
 
     expect(localStorage.getItem('skillsphere_access_token')).toBeNull();

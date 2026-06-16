@@ -1,10 +1,23 @@
+
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { api } from '../../services/api';
+
+
+
 
 const TOKEN_KEY = 'skillsphere_access_token';
 const hasStoredToken = () => Boolean(localStorage.getItem(TOKEN_KEY));
 const clearStoredToken = () => localStorage.removeItem(TOKEN_KEY);
-const getErrorMessage = (error, fallback) => error.response?.data?.message || error.response?.data?.errors?.[0]?.msg || error.message || fallback;
+const getErrorMessage = (error, fallback) =>
+  error.response?.data?.message ||
+  error.response?.data?.errors?.[0]?.msg ||
+  error.message ||
+  fallback;
+
+// Returns the correct post-login route for the user's role.
+export function roleHomePath(user) {
+  return user?.role === 'admin' ? '/admin' : '/dashboard';
+}
 
 export const login = createAsyncThunk('auth/login', async (payload, { rejectWithValue }) => {
   try {
@@ -95,6 +108,7 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.isInitializing = false;
         state.isInitialized = true;
+        state.error = null;
       })
       .addCase(login.rejected, (state, action) => {
         state.status = 'failed';
@@ -114,6 +128,7 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.isInitializing = false;
         state.isInitialized = true;
+        state.error = null;
       })
       .addCase(register.rejected, (state, action) => {
         state.status = 'failed';
@@ -135,6 +150,7 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.isInitializing = false;
         state.isInitialized = true;
+        state.error = null;
       })
       .addCase(loadSession.rejected, (state, action) => {
         clearStoredToken();
@@ -146,6 +162,15 @@ const authSlice = createSlice({
         state.error = action.payload ?? action.error?.message ?? 'Session validation failed';
       })
       .addCase(logoutUser.fulfilled, (state) => {
+        state.user = null;
+        state.isAuthenticated = false;
+        state.isInitializing = false;
+        state.isInitialized = true;
+        state.status = 'idle';
+        state.error = null;
+      })
+      // Clear error on logout even if the server call failed — token is cleared either way.
+      .addCase(logoutUser.rejected, (state) => {
         state.user = null;
         state.isAuthenticated = false;
         state.isInitializing = false;

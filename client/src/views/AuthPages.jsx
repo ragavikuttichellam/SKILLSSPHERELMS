@@ -1,133 +1,306 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { login, register } from '../store/slices/authSlice';
+import { login, register, roleHomePath } from '../store/slices/authSlice';
+import { api } from '../services/api';
 
-const initialForm = {
-  name: '',
-  email: '',
-  password: ''
-};
+// ─── Auth Pages (Login + Register) ───────────────────────────────────────────
 
-function AuthCard({ mode }) {
+export function AuthPages({ page }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { isAuthenticated, status, error } = useSelector((state) => state.auth);
-  const [form, setForm] = useState(initialForm);
-  const [message, setMessage] = useState('');
-  const isRegister = mode === 'register';
-  const isSubmitting = status === 'loading';
-  const redirectTo = location.state?.from || '/dashboard';
+  const [searchParams] = useSearchParams();
+  const refCode = searchParams.get('ref') || '';
 
-  useEffect(() => {
-    setForm(initialForm);
-    setMessage('');
-  }, [mode]);
+  const { status, error } = useSelector((s) => s.auth);
+  const loading = status === 'loading';
 
-  if ((mode === 'login' || mode === 'register') && isAuthenticated) {
-    return <Navigate to={redirectTo} replace />;
-  }
+  const [form, setForm] = useState({
+    name: '', email: '', password: '', role: 'student'
+  });
 
-  const updateField = (event) => {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
-  };
+  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setMessage('');
-
-    const payload = isRegister
-      ? { name: form.name.trim(), email: form.email.trim(), password: form.password }
-      : { email: form.email.trim(), password: form.password };
-
-    try {
-      await dispatch(isRegister ? register(payload) : login(payload)).unwrap();
-      navigate(redirectTo, { replace: true });
-    } catch (submitError) {
-      setMessage(submitError || (isRegister ? 'Registration failed' : 'Login failed'));
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (page === 'login') {
+      const result = await dispatch(login({ email: form.email, password: form.password }));
+      if (login.fulfilled.match(result)) navigate(roleHomePath(result.payload), { replace: true });
+    } else {
+      const payload = {
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        role: form.role,
+      };
+      if (refCode) payload.referralCode = refCode;
+      const result = await dispatch(register(payload));
+      if (register.fulfilled.match(result)) navigate(roleHomePath(result.payload), { replace: true });
     }
   };
 
-  if (mode === 'forgot' || mode === 'reset') {
-    return <StaticAuthCard mode={mode} />;
-  }
-
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-md items-center">
-      <form className="glass-panel lift-card w-full rounded-lg p-6" onSubmit={handleSubmit}>
-        <h1 className="text-3xl font-black text-white">{isRegister ? 'Create account' : 'Welcome back'}</h1>
-        <p className="mt-2 text-sm text-slate-400">{isRegister ? 'Create your SkillSphere learner workspace.' : 'Sign in to continue to your workspace.'}</p>
+    <div className="min-h-screen bg-night text-slate-100 flex items-center justify-center px-4">
+      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.35),transparent_30%),radial-gradient(circle_at_top_right,rgba(37,99,235,0.3),transparent_28%),linear-gradient(135deg,#050816,#0f172a_48%,#111827)]" />
 
-        {(message || error) ? (
-          <div className="mt-5 rounded-md border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-100" role="alert">
-            {message || error}
-          </div>
-        ) : null}
+      <div className="w-full max-w-md">
 
-        {isRegister ? (
-          <input
-            className="mt-6 w-full rounded-md border border-white/10 bg-white/8 px-3 py-3 text-black"
-            name="name"
-            onChange={updateField}
-            placeholder="Full name"
-            required
-            value={form.name}
-          />
-        ) : null}
-        <input
-          className={`${isRegister ? 'mt-3' : 'mt-6'} w-full rounded-md border border-white/10 bg-white/8 px-3 py-3 text-black`}
-          name="email"
-          onChange={updateField}
-          placeholder="Email"
-          required
-          type="email"
-          value={form.email}
-        />
-        <input
-          className="mt-3 w-full rounded-md border border-white/10 bg-white/8 px-3 py-3 text-black"
-          minLength={8}
-          name="password"
-          onChange={updateField}
-          placeholder="Password"
-          required
-          type="password"
-          value={form.password}
-        />
-        <button
-          className="mt-5 w-full rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={isSubmitting}
-          type="submit"
-        >
-          {isSubmitting ? 'Please wait...' : isRegister ? 'Register' : 'Login'}
-        </button>
-        <div className="mt-4 flex justify-between text-sm text-slate-400">
-          <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'Have an account?' : 'Create account'}</Link>
-          {!isRegister ? <Link to="/forgot-password">Forgot password?</Link> : null}
+        {/* Logo */}
+        <div className="mb-8 flex flex-col items-center gap-3">
+          <Link to="/" className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 text-lg font-black text-white">
+              S
+            </span>
+            <span className="text-xl font-bold">SkillSphere</span>
+          </Link>
+          <p className="text-sm text-slate-400">
+            {page === 'login' ? 'Welcome back' : 'Create your account'}
+          </p>
         </div>
-      </form>
+
+        {/* Referral badge */}
+        {page === 'register' && refCode && (
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3">
+            <span className="text-lg">🎁</span>
+            <div>
+              <p className="text-sm font-semibold text-violet-200">You were referred!</p>
+              <p className="text-xs text-slate-400">
+                Referral code{' '}
+                <span className="font-mono font-semibold text-white">{refCode}</span>{' '}
+                will be applied automatically.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Card */}
+        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-8 backdrop-blur-xl">
+          <h1 className="mb-6 text-2xl font-black text-white">
+            {page === 'login' ? 'Sign in' : 'Get started'}
+          </h1>
+
+          {error && (
+            <div className="mb-5 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {page === 'register' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-400">Full name</label>
+                <input
+                  className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+                  onChange={set('name')}
+                  placeholder="Your name"
+                  required
+                  type="text"
+                  value={form.name}
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-400">Email address</label>
+              <input
+                className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+                onChange={set('email')}
+                placeholder="you@email.com"
+                required
+                type="email"
+                value={form.email}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-400">Password</label>
+              <input
+                className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+                minLength={8}
+                onChange={set('password')}
+                placeholder={page === 'register' ? 'Min. 8 characters' : 'Your password'}
+                required
+                type="password"
+                value={form.password}
+              />
+            </div>
+
+            {page === 'register' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-400">I am joining as</label>
+                <select
+                  className="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-violet-500/50"
+                  onChange={set('role')}
+                  value={form.role}
+                >
+                  <option value="student">Student / Job seeker</option>
+                  <option value="trainer">Instructor / Trainer</option>
+                  <option value="recruiter">Recruiter</option>
+                </select>
+              </div>
+            )}
+
+            {/* Referral code — read-only visual confirmation */}
+            {page === 'register' && refCode && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-400">Referral code</label>
+                <input
+                  className="w-full rounded-xl border border-violet-500/30 bg-violet-500/8 px-4 py-3 font-mono text-sm text-violet-200 outline-none"
+                  readOnly
+                  value={refCode}
+                />
+              </div>
+            )}
+
+            <button
+              className="mt-2 w-full rounded-xl bg-gradient-to-r from-violet-500 to-blue-500 py-3 font-semibold text-white disabled:opacity-60"
+              disabled={loading}
+              type="submit"
+            >
+              {loading
+                ? page === 'login' ? 'Signing in...' : 'Creating account...'
+                : page === 'login' ? 'Sign in' : 'Create account'}
+            </button>
+          </form>
+
+          {/* Forgot password link — login page only */}
+          {page === 'login' && (
+            <div className="mt-4 text-center">
+              <Link
+                to="/forgot-password"
+                className="text-xs text-slate-500 hover:text-slate-300 transition"
+              >
+                Forgot your password?
+              </Link>
+            </div>
+          )}
+
+          <p className="mt-6 text-center text-sm text-slate-500">
+            {page === 'login' ? (
+              <>
+                Don't have an account?{' '}
+                <Link to="/register" className="font-semibold text-violet-300 hover:text-violet-200">
+                  Sign up
+                </Link>
+              </>
+            ) : (
+              <>
+                Already have an account?{' '}
+                <Link to="/login" className="font-semibold text-violet-300 hover:text-violet-200">
+                  Sign in
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
+
+        <p className="mt-6 text-center text-xs text-slate-600">
+          By continuing you agree to our{' '}
+          <a href="#" className="text-slate-500 hover:text-slate-300">Terms</a>{' '}
+          and{' '}
+          <a href="#" className="text-slate-500 hover:text-slate-300">Privacy Policy</a>.
+        </p>
+      </div>
     </div>
   );
 }
 
-function StaticAuthCard({ mode }) {
-  const isReset = mode === 'reset';
+// ─── Forgot Password ──────────────────────────────────────────────────────────
+
+export function ForgotPassword() {
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState({ loading: false, message: '', error: '' });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setState({ loading: true, message: '', error: '' });
+    try {
+      await api.post('/auth/forgot-password', { email });
+      setState({
+        loading: false,
+        message: 'If that email is registered, a reset link has been sent.',
+        error: '',
+      });
+      setEmail('');
+    } catch (err) {
+      setState({
+        loading: false,
+        message: '',
+        error: err.response?.data?.message || 'Unable to send reset email. Please try again.',
+      });
+    }
+  };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-md items-center">
-      <form className="glass-panel lift-card w-full rounded-lg p-6">
-        <h1 className="text-3xl font-black text-white">{isReset ? 'Reset password' : 'Recover account'}</h1>
-        <p className="mt-2 text-sm text-slate-400">{isReset ? 'Password reset provider integration is ready on the API.' : 'Enter your email to start account recovery.'}</p>
-        <input className="mt-6 w-full rounded-md border border-white/10 bg-white/8 px-3 py-3 text-black" placeholder={isReset ? 'Reset token' : 'Email'} type={isReset ? 'text' : 'email'} />
-        {isReset ? <input className="mt-3 w-full rounded-md border border-white/10 bg-white/8 px-3 py-3 text-black" placeholder="New password" type="password" /> : null}
-        <button className="mt-5 w-full rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white" type="button">{isReset ? 'Reset password' : 'Send reset link'}</button>
-        <Link className="mt-4 block text-sm text-slate-400" to="/login">Back to login</Link>
-      </form>
+    <div className="min-h-screen bg-night text-slate-100 flex items-center justify-center px-4">
+      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.35),transparent_30%),radial-gradient(circle_at_top_right,rgba(37,99,235,0.3),transparent_28%),linear-gradient(135deg,#050816,#0f172a_48%,#111827)]" />
+
+      <div className="w-full max-w-md">
+
+        {/* Logo */}
+        <div className="mb-8 flex flex-col items-center gap-3">
+          <Link to="/" className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 text-lg font-black text-white">
+              S
+            </span>
+            <span className="text-xl font-bold">SkillSphere</span>
+          </Link>
+          <p className="text-sm text-slate-400">Reset your password</p>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-8 backdrop-blur-xl">
+          <h1 className="mb-2 text-2xl font-black text-white">Forgot password</h1>
+          <p className="mb-6 text-sm text-slate-400">
+            Enter your registered email and we'll send you a reset link.
+          </p>
+
+          {state.message && (
+            <div className="mb-5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+              {state.message}
+            </div>
+          )}
+          {state.error && (
+            <div className="mb-5 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+              {state.error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-400">Email address</label>
+              <input
+                className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@email.com"
+                required
+                type="email"
+                value={email}
+              />
+            </div>
+            <button
+              className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-blue-500 py-3 font-semibold text-white disabled:opacity-60"
+              disabled={state.loading || !!state.message}
+              type="submit"
+            >
+              {state.loading ? 'Sending...' : 'Send reset link'}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-slate-500">
+            Remembered it?{' '}
+            <Link to="/login" className="font-semibold text-violet-300 hover:text-violet-200">
+              Sign in
+            </Link>
+          </p>
+        </div>
+
+        <p className="mt-6 text-center text-xs text-slate-600">
+          By continuing you agree to our{' '}
+          <a href="#" className="text-slate-500 hover:text-slate-300">Terms</a>{' '}
+          and{' '}
+          <a href="#" className="text-slate-500 hover:text-slate-300">Privacy Policy</a>.
+        </p>
+      </div>
     </div>
   );
 }
-
-export function Login() { return <AuthCard mode="login" />; }
-export function Register() { return <AuthCard mode="register" />; }
-export function ForgotPassword() { return <AuthCard mode="forgot" />; }
-export function ResetPassword() { return <AuthCard mode="reset" />; }

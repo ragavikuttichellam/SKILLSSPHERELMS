@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { ROLES } from '../constants/roles.js';
 
 const resumeSchema = new mongoose.Schema({
@@ -61,8 +62,30 @@ const userSchema = new mongoose.Schema({
   },
   savedJobs: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Job' }],
   enrolledCourses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Course' }],
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
+
+  // Referral system
+  referralCode: {
+    type: String,
+    unique: true,
+    sparse: true   // allows null without unique index collision
+  },
+  referredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  referralCount: { type: Number, default: 0 }
+
 }, { timestamps: true });
+
+// Auto-generate a unique referral code before first save if not set.
+// Format: first 3 letters of name (uppercased) + 6 random hex chars → e.g. "RAM4F9C12A"
+userSchema.pre('save', async function generateReferralCode() {
+  if (this.referralCode) return;   // already has one — skip
+  const prefix = this.name.replace(/\s+/g, '').slice(0, 3).toUpperCase().padEnd(3, 'X');
+  this.referralCode = `${prefix}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+});
 
 userSchema.methods.setPassword = async function setPassword(password) {
   this.passwordHash = await bcrypt.hash(password, 12);

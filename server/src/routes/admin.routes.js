@@ -14,17 +14,34 @@ import { ROLES } from '../constants/roles.js';
 const router = Router();
 router.use(authenticate, authorize(ROLES.ADMIN));
 
-router.get('/analytics', async (_req, res, next) => {
+// Shared pagination helper — defaults to page 1, 20 per page, max 100.
+function paginate(query) {
+  const page  = Math.max(1, parseInt(query.page)  || 1);
+  const limit = Math.min(100, parseInt(query.limit) || 20);
+  return { skip: (page - 1) * limit, limit, page };
+}
+
+router.get('/analytics', async (req, res, next) => {
   try {
+    const { startDate, endDate } = req.query;
+    const dateFilter = {};
+    if (startDate) dateFilter.$gte = new Date(startDate);
+    if (endDate)   dateFilter.$lte = new Date(endDate);
+    const createdAtFilter = Object.keys(dateFilter).length ? { createdAt: dateFilter } : {};
+
     const [users, courses, jobs, applications, revenue, recentPayments, unreadNotifications] = await Promise.all([
-      User.countDocuments(),
+      User.countDocuments({ isActive: true }),          // active users only
       Course.countDocuments(),
       Job.countDocuments(),
-      Application.countDocuments(),
-      Payment.aggregate([{ $match: { status: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Application.countDocuments(createdAtFilter),
+      Payment.aggregate([
+        { $match: { status: 'paid', ...createdAtFilter } },
+        { $group: { _id: null, total: { $sum: '$amount' } } }
+      ]),
       Payment.find({ status: 'paid' }).sort('-createdAt').limit(6),
       Notification.countDocuments({ readAt: null })
     ]);
+
     res.json({
       users,
       courses,
@@ -39,9 +56,14 @@ router.get('/analytics', async (_req, res, next) => {
   }
 });
 
-router.get('/users', async (_req, res, next) => {
+router.get('/users', async (req, res, next) => {
   try {
-    res.json(await User.find().select('-passwordHash -refreshTokens').sort('-createdAt'));
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      User.find().select('-passwordHash -refreshTokens').sort('-createdAt').skip(skip).limit(limit),
+      User.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
@@ -54,7 +76,8 @@ router.patch('/users/:id', async (req, res, next) => {
     allowed.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
     });
-    const user = await User.findByIdAndUpdate(req.params.id, updates, { new: true }).select('-passwordHash -refreshTokens');
+    const user = await User.findByIdAndUpdate(req.params.id, updates, { new: true })
+      .select('-passwordHash -refreshTokens');
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(user);
   } catch (error) {
@@ -62,17 +85,27 @@ router.patch('/users/:id', async (req, res, next) => {
   }
 });
 
-router.get('/instructors', async (_req, res, next) => {
+router.get('/instructors', async (req, res, next) => {
   try {
-    res.json(await User.find({ role: ROLES.TRAINER }).select('-passwordHash -refreshTokens').sort('-createdAt'));
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      User.find({ role: ROLES.TRAINER }).select('-passwordHash -refreshTokens').sort('-createdAt').skip(skip).limit(limit),
+      User.countDocuments({ role: ROLES.TRAINER })
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
 });
 
-router.get('/jobs', async (_req, res, next) => {
+router.get('/jobs', async (req, res, next) => {
   try {
-    res.json(await Job.find().populate('recruiter', 'name email company').sort('-createdAt'));
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      Job.find().populate('recruiter', 'name email company').sort('-createdAt').skip(skip).limit(limit),
+      Job.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
@@ -80,15 +113,26 @@ router.get('/jobs', async (_req, res, next) => {
 
 router.patch('/jobs/:id/moderate', async (req, res, next) => {
   try {
-    res.json(await Job.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true }));
+    const job = await Job.findByIdAndUpdate(
+      req.params.id,
+      { status: req.body.status },
+      { new: true }
+    );
+    if (!job) return res.status(404).json({ message: 'Job not found' });
+    res.json(job);
   } catch (error) {
     next(error);
   }
 });
 
-router.get('/courses', async (_req, res, next) => {
+router.get('/courses', async (req, res, next) => {
   try {
-    res.json(await Course.find().populate('trainer', 'name').sort('-createdAt'));
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      Course.find().populate('trainer', 'name').sort('-createdAt').skip(skip).limit(limit),
+      Course.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
@@ -96,7 +140,14 @@ router.get('/courses', async (_req, res, next) => {
 
 router.patch('/courses/:id', async (req, res, next) => {
   try {
-    const course = await Course.findByIdAndUpdate(req.params.id, req.body, { new: true }).populate('trainer', 'name');
+    const ALLOWED_COURSE_FIELDS = ['title', 'description', 'price', 'status', 'category', 'level', 'published', 'thumbnail'];
+    const updates = {};
+    ALLOWED_COURSE_FIELDS.forEach((field) => {
+      if (req.body[field] !== undefined) updates[field] = req.body[field];
+    });
+
+    const course = await Course.findByIdAndUpdate(req.params.id, updates, { new: true })
+      .populate('trainer', 'name');
     if (!course) return res.status(404).json({ message: 'Course not found' });
     res.json(course);
   } catch (error) {
@@ -104,14 +155,19 @@ router.patch('/courses/:id', async (req, res, next) => {
   }
 });
 
-router.get('/applications', async (_req, res, next) => {
+router.get('/applications', async (req, res, next) => {
   try {
-    res.json(
-      await Application.find()
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      Application.find()
         .populate('job', 'title companyName slug')
         .populate('student', 'name email')
         .sort('-createdAt')
-    );
+        .skip(skip)
+        .limit(limit),
+      Application.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
@@ -133,68 +189,96 @@ router.patch('/applications/:id', async (req, res, next) => {
   }
 });
 
-router.get('/certificates', async (_req, res, next) => {
+router.get('/certificates', async (req, res, next) => {
   try {
-    res.json(
-      await Certificate.find()
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      Certificate.find()
         .populate('user', 'name email')
         .populate('course', 'title slug')
         .sort('-issuedAt')
-    );
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get('/payments', async (_req, res, next) => {
-  try {
-    res.json(await Payment.find().populate('user course', 'name title').sort('-createdAt').limit(100));
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get('/billing', async (_req, res, next) => {
-  try {
-    const [payments, subscriptions] = await Promise.all([
-      Payment.find().populate('user course', 'name title').sort('-createdAt').limit(100),
-      Subscription.find().populate('user', 'name email').sort('-createdAt').limit(100)
+        .skip(skip)
+        .limit(limit),
+      Certificate.countDocuments()
     ]);
-    res.json({ payments, subscriptions });
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
 });
 
-router.get('/settings', async (_req, res) => {
-  res.json({
-    platformName: 'SkillSphere',
-    supportEmail: 'support@skillsphere.local',
-    moderationMode: 'manual',
-    registrationsEnabled: true
-  });
-});
-
-router.patch('/settings', async (req, res) => {
-  res.json({
-    platformName: req.body.platformName || 'SkillSphere',
-    supportEmail: req.body.supportEmail || 'support@skillsphere.local',
-    moderationMode: req.body.moderationMode || 'manual',
-    registrationsEnabled: req.body.registrationsEnabled ?? true
-  });
-});
-
-router.get('/notifications', async (_req, res, next) => {
+router.get('/payments', async (req, res, next) => {
   try {
-    res.json(await Notification.find().populate('user', 'name email').sort('-createdAt').limit(100));
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      Payment.find().populate('user course', 'name title').sort('-createdAt').skip(skip).limit(limit),
+      Payment.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
 });
 
-router.get('/activity-logs', async (_req, res, next) => {
+router.get('/billing', async (req, res, next) => {
   try {
-    res.json(await ActivityLog.find().populate('actor', 'name role').sort('-createdAt').limit(100));
+    const { skip, limit, page } = paginate(req.query);
+    const [payments, subscriptions, paymentTotal, subTotal] = await Promise.all([
+      Payment.find().populate('user course', 'name title').sort('-createdAt').skip(skip).limit(limit),
+      Subscription.find().populate('user', 'name email').sort('-createdAt').skip(skip).limit(limit),
+      Payment.countDocuments(),
+      Subscription.countDocuments()
+    ]);
+    res.json({
+      payments, subscriptions,
+      pagination: { page, pages: Math.ceil(Math.max(paymentTotal, subTotal) / limit) }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Settings stub — replace with DB-backed Settings model before going live.
+let _settings = {
+  platformName: 'SkillSphere',
+  supportEmail: 'support@skillsphere.local',
+  moderationMode: 'manual',
+  registrationsEnabled: true
+};
+
+router.get('/settings', (_req, res) => {
+  res.json(_settings);
+});
+
+router.patch('/settings', (req, res) => {
+  const allowed = ['platformName', 'supportEmail', 'moderationMode', 'registrationsEnabled'];
+  allowed.forEach((field) => {
+    if (req.body[field] !== undefined) _settings[field] = req.body[field];
+  });
+  res.json(_settings);
+});
+
+router.get('/notifications', async (req, res, next) => {
+  try {
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      Notification.find().populate('user', 'name email').sort('-createdAt').skip(skip).limit(limit),
+      Notification.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/activity-logs', async (req, res, next) => {
+  try {
+    const { skip, limit, page } = paginate(req.query);
+    const [data, total] = await Promise.all([
+      ActivityLog.find().populate('actor', 'name role').sort('-createdAt').skip(skip).limit(limit),
+      ActivityLog.countDocuments()
+    ]);
+    res.json({ data, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }

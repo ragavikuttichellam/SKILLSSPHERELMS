@@ -7,93 +7,108 @@ import { createAccessToken, createRefreshToken } from '../utils/tokens.js';
 import { env } from '../config/env.js';
 
 const router = Router();
+
 const refreshCookieOptions = {
   httpOnly: true,
   sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
   secure: env.NODE_ENV === 'production'
 };
 
+// ── Register ──────────────────────────────────────────────────────────────────
 
 router.post('/register',
-  body('email').isEmail(),
+  body('email').isEmail().normalizeEmail(),
   body('password').isLength({ min: 8 }),
-  body('name').notEmpty(),
+  body('name').trim().notEmpty(),
+  body('referralCode').optional().trim().toUpperCase(),
   async (req, res, next) => {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      const { name, password } = req.body;
-     const email = req.body.email?.toLowerCase().trim();
+
+      const { name, password, referralCode } = req.body;
+      const email = req.body.email?.toLowerCase().trim();
 
       const existing = await User.findOne({ email }).select('_id');
       if (existing) return res.status(409).json({ message: 'Email already registered' });
+
       const user = new User({ name, email, role: ROLES.STUDENT });
       await user.setPassword(password);
+
+      // Link referrer if a valid ref code was supplied.
+      if (referralCode) {
+        const referrer = await User.findOne({ referralCode }).select('_id referralCount');
+        if (referrer) {
+          user.referredBy = referrer._id;
+          // Increment referrer's count in the same save cycle using $inc — avoids race condition.
+          // We do this separately because user.save() below is for the NEW user.
+          await User.updateOne({ _id: referrer._id }, { $inc: { referralCount: 1 } });
+        }
+        // Silent fail if the code doesn't match — don't block registration over a bad ref code.
+      }
+
       const refresh = createRefreshToken(user);
       user.refreshTokens.push({ tokenId: refresh.tokenId });
-      await user.save();
+      await user.save();   // pre('save') hook generates referralCode for the new user here
+
       res.cookie('refreshToken', refresh.token, refreshCookieOptions);
-      res.status(201).json({ user: sanitizeUser(user), accessToken: createAccessToken(user) });
+      res.status(201).json({
+        user: sanitizeUser(user),
+        accessToken: createAccessToken(user)
+      });
     } catch (error) {
       next(error);
     }
   }
 );
 
-router.post('/login', async (req, res, next) => {
-  try {
-    const { password } = req.body;
-    const email = req.body.email?.toLowerCase().trim();
+// ── Login ─────────────────────────────────────────────────────────────────────
 
-    console.log('EMAIL:', email);
-
-    const user = await User.findOne({ email })
-      .select('+passwordHash name email role avatarUrl refreshTokens');
-
-    console.log('USER FOUND:', !!user);
-
-    if (!user) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
-
-   
-
-    const valid = await user.verifyPassword(password);
-
-    console.log('PASSWORD VALID:', valid);
-
-    if (!valid) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
-
-    const refresh = createRefreshToken(user);
-    user.refreshTokens.push({ tokenId: refresh.tokenId });
-    await user.save();
-
-    res.cookie('refreshToken', refresh.token, refreshCookieOptions);
-
-    res.json({
-      user: sanitizeUser(user),
-      accessToken: createAccessToken(user)
-    });
-
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.post('/forgot-password',
-  body('email').isEmail(),
+router.post('/login',
+  body('email').isEmail().normalizeEmail(),
+  body('password').notEmpty(),
   async (req, res, next) => {
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      res.json({ message: 'If the account exists, a reset link has been sent' });
+
+      const { password } = req.body;
+      const email = req.body.email?.toLowerCase().trim();
+
+      const user = await User.findOne({ email })
+        .select('+passwordHash name email role avatarUrl refreshTokens referralCode referralCount');
+
+      const valid = user ? await user.verifyPassword(password) : false;
+      if (!user || !valid) return res.status(401).json({ message: 'Invalid credentials' });
+
+      const refresh = createRefreshToken(user);
+      user.refreshTokens.push({ tokenId: refresh.tokenId });
+      await user.save();
+
+      res.cookie('refreshToken', refresh.token, refreshCookieOptions);
+      res.json({ user: sanitizeUser(user), accessToken: createAccessToken(user) });
     } catch (error) {
       next(error);
     }
   }
 );
+
+// ── Forgot password ───────────────────────────────────────────────────────────
+
+router.post('/forgot-password',
+  body('email').isEmail().normalizeEmail(),
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+      res.status(501).json({ message: 'Forgot-password email is not yet implemented' });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ── Reset password ────────────────────────────────────────────────────────────
 
 router.post('/reset-password',
   body('token').notEmpty(),
@@ -102,12 +117,14 @@ router.post('/reset-password',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      res.json({ message: 'Password reset flow is ready for provider integration' });
+      res.status(501).json({ message: 'Reset-password is not yet implemented' });
     } catch (error) {
       next(error);
     }
   }
 );
+
+// ── Verify email ──────────────────────────────────────────────────────────────
 
 router.post('/verify-email',
   body('token').notEmpty(),
@@ -115,35 +132,51 @@ router.post('/verify-email',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      res.json({ message: 'Email verification flow is ready for provider integration' });
+      res.status(501).json({ message: 'Email verification is not yet implemented' });
     } catch (error) {
       next(error);
     }
   }
 );
 
+// ── Refresh ───────────────────────────────────────────────────────────────────
+
 router.post('/refresh', async (req, res, next) => {
   try {
     const token = req.cookies.refreshToken;
     if (!token) return res.status(401).json({ message: 'Refresh token required' });
+
     const payload = jwt.verify(token, env.JWT_REFRESH_SECRET);
     const user = await User.findOne({ _id: payload.sub, 'refreshTokens.tokenId': payload.tid });
     if (!user) return res.status(401).json({ message: 'Refresh token revoked' });
+
+    const newRefresh = createRefreshToken(user);
+    user.refreshTokens = user.refreshTokens.filter((t) => t.tokenId !== payload.tid);
+    user.refreshTokens.push({ tokenId: newRefresh.tokenId });
+    await user.save();
+
+    res.cookie('refreshToken', newRefresh.token, refreshCookieOptions);
     res.json({ accessToken: createAccessToken(user), user: sanitizeUser(user) });
   } catch (error) {
     next(error);
   }
 });
 
+// ── Logout ────────────────────────────────────────────────────────────────────
+
 router.post('/logout', async (req, res, next) => {
   try {
     const token = req.cookies.refreshToken;
     if (token) {
-      const payload = jwt.verify(token, env.JWT_REFRESH_SECRET);
-      await User.updateOne(
-        { _id: payload.sub },
-        { $pull: { refreshTokens: { tokenId: payload.tid } } }
-      );
+      try {
+        const payload = jwt.verify(token, env.JWT_REFRESH_SECRET);
+        await User.updateOne(
+          { _id: payload.sub },
+          { $pull: { refreshTokens: { tokenId: payload.tid } } }
+        );
+      } catch {
+        // Invalid/expired cookie — still clear it below
+      }
     }
     res.clearCookie('refreshToken', refreshCookieOptions);
     res.json({ message: 'Logged out' });
@@ -151,6 +184,8 @@ router.post('/logout', async (req, res, next) => {
     next(error);
   }
 });
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function sanitizeUser(user) {
   return {
@@ -161,7 +196,9 @@ function sanitizeUser(user) {
     avatarUrl: user.avatarUrl,
     company: user.company,
     settings: user.settings,
-    resume: user.resume
+    resume: user.resume,
+    referralCode: user.referralCode,     // needed by Profile referral link
+    referralCount: user.referralCount    // how many people this user has referred
   };
 }
 
