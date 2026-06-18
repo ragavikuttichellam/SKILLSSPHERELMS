@@ -1,140 +1,112 @@
+// client/src/views/Jobs.jsx
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { BriefcaseBusiness, Search, SlidersHorizontal } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Search, MapPin, DollarSign, Users } from 'lucide-react';
 import { api } from '../services/api';
 
 export default function Jobs() {
-  const [jobs, setJobs] = useState([]);
-  const [savedJobIds, setSavedJobIds] = useState(new Set());
+  const [jobs, setJobs]     = useState([]);
+  const [q, setQ]           = useState('');
+  const [type, setType]     = useState('All types');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const search = searchParams.get('search') || '';
-  const remote = searchParams.get('remote') === 'true';
+  const navigate            = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
+    api.get('/jobs').then(({ data }) => {
+      if (!cancelled) { setJobs(data?.data || data || []); setLoading(false); }
+    }).catch(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
-    async function loadJobs() {
-      setLoading(true);
-      setError('');
-      try {
-        const [jobsResponse, savedResponse] = await Promise.all([
-          api.get('/jobs', {
-            params: {
-              ...(search ? { search } : {}),
-              ...(remote ? { remote: true } : {})
-            }
-          }),
-          api.get('/users/me/saved-jobs').catch(() => ({ data: [] }))
-        ]);
-        if (!cancelled) {
-          setJobs(jobsResponse.data);
-          setSavedJobIds(new Set(savedResponse.data.map((job) => job._id)));
-        }
-      } catch (loadError) {
-        if (!cancelled) setError(loadError.response?.data?.message || 'Unable to load jobs');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
+  const filtered = jobs.filter((j) => {
+    const matchQ = !q || [j.title, j.companyName, ...(j.skills || [])].join(' ').toLowerCase().includes(q.toLowerCase());
+    const matchT = type === 'All types' || j.jobType?.toLowerCase() === type.toLowerCase();
+    return matchQ && matchT;
+  });
 
-    loadJobs();
-    return () => {
-      cancelled = true;
-    };
-  }, [search, remote]);
-
-  const toggleSavedJob = async (jobId) => {
-    const saved = savedJobIds.has(jobId);
-    try {
-      if (saved) await api.delete(`/users/me/saved-jobs/${jobId}`);
-      else await api.post(`/users/me/saved-jobs/${jobId}`);
-      setSavedJobIds((current) => {
-        const next = new Set(current);
-        if (saved) next.delete(jobId);
-        else next.add(jobId);
-        return next;
-      });
-    } catch (actionError) {
-      setError(actionError.response?.data?.message || 'Sign in to save jobs');
-    }
-  };
+  const types = ['All types', 'Full-time', 'Part-time', 'Contract', 'Internship'];
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-lg p-6">
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-300">Job portal</p>
-        <h1 className="mt-2 text-4xl font-black text-white">Skill-aware hiring marketplace</h1>
-        <div className="mt-5 flex flex-col gap-3 md:flex-row">
-          <label className="flex flex-1 items-center gap-3 rounded-md border border-white/10 bg-white/8 px-3 py-3">
-            <Search className="text-slate-500" size={18} />
-            <input
-              className="w-full bg-transparent text-white outline-none"
-              onChange={(event) => {
-                const next = new URLSearchParams(searchParams);
-                if (event.target.value) next.set('search', event.target.value);
-                else next.delete('search');
-                setSearchParams(next);
-              }}
-              placeholder="Search roles, skills, companies"
-              value={search}
-            />
-          </label>
-          <button
-            className={`rounded-md border px-4 py-3 font-semibold text-white ${remote ? 'border-blue-400/60 bg-blue-500/10' : 'border-white/10'}`}
-            onClick={() => {
-              const next = new URLSearchParams(searchParams);
-              if (remote) next.delete('remote');
-              else next.set('remote', 'true');
-              setSearchParams(next);
-            }}
-            type="button"
-          >
-            <SlidersHorizontal className="mr-2 inline" size={18} />
-            Remote only
-          </button>
-        </div>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">/ Career portal</p>
+        <h1 className="mt-1 text-3xl font-black text-white">Jobs & internships</h1>
+        <p className="mt-1 text-sm text-slate-400">{filtered.length} open role{filtered.length !== 1 ? 's' : ''}</p>
       </div>
 
-      {loading ? <InfoCard message="Loading approved jobs from MongoDB..." /> : null}
-      {error ? <InfoCard error message={error} /> : null}
+      <div className="flex gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-48">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+          <input
+            className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+            placeholder="Search jobs, companies, skills..."
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <select
+          className="rounded-xl border border-white/10 bg-[#18181b] px-3 py-2.5 text-sm text-white outline-none"
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+        >
+          {types.map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </div>
 
-      {!loading && !error ? (
-        <div className="grid gap-4">
-          {jobs.map((job) => (
-            <article key={job._id} className="glass-panel lift-card flex flex-col gap-4 rounded-lg p-5 md:flex-row md:items-center md:justify-between">
-              <div className="flex gap-4">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-blue-500/15 text-blue-200"><BriefcaseBusiness /></span>
-                <div>
-                  <h2 className="font-semibold text-white">{job.title}</h2>
-                  <p className="mt-1 text-sm text-slate-400">{job.companyName || 'Hiring Company'} - {job.remote ? 'Remote' : job.location || 'Location flexible'}</p>
-                  <p className="mt-2 text-sm text-slate-300">{job.skills?.join(', ') || 'Skills not specified yet'}</p>
-                  <p className="mt-2 text-xs font-semibold text-blue-200">{job.type} - {job.salaryRange || 'Compensation shared by recruiter'}</p>
+      {loading ? (
+        <p className="text-slate-500">Loading jobs...</p>
+      ) : filtered.length ? (
+        <div className="space-y-3">
+          {filtered.map((job) => (
+            <button
+              key={job._id}
+              onClick={() => navigate(`/jobs/${job.slug || job._id}`)}
+              className="w-full rounded-xl border border-white/8 bg-[#18181b] p-5 text-left hover:border-violet-500/30 hover:bg-white/3 transition"
+            >
+              <div className="flex items-start gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/8 text-lg font-bold text-white">
+                  {job.companyName?.[0] || '?'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-slate-400">{job.companyName}</span>
+                    {job.jobType && (
+                      <span className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-slate-400">
+                        {job.jobType}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-0.5 font-bold text-white">{job.title}</h3>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <MapPin size={11} />
+                      {job.remote ? 'Remote' : job.location || 'Flexible'}{job.remote && job.location ? ` — ${job.location}` : ''}
+                    </span>
+                    {job.salaryRange && (
+                      <span className="flex items-center gap-1">
+                        <DollarSign size={11} />
+                        {job.salaryRange}
+                      </span>
+                    )}
+                    <span className="flex items-center gap-1">
+                      <Users size={11} />
+                      {job.applicationCount ?? 0} applicants
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(job.skills || []).slice(0, 4).map((s) => (
+                      <span key={s} className="rounded-full border border-white/8 px-2.5 py-0.5 text-xs text-slate-400">{s}</span>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  className="rounded-md border border-white/10 px-4 py-2 text-center font-semibold text-white"
-                  onClick={() => toggleSavedJob(job._id)}
-                  type="button"
-                >
-                  {savedJobIds.has(job._id) ? 'Saved' : 'Save'}
-                </button>
-                <Link to={`job.slug/jobs/${job.slug || job._id}`} className="rounded-md border border-blue-400/40 px-4 py-2 text-center font-semibold text-blue-100">View Role</Link>
-              </div>
-            </article>
+            </button>
           ))}
         </div>
-      ) : null}
-    </div>
-  );
-}
-
-function InfoCard({ message, error = false }) {
-  return (
-    <div className={`glass-panel rounded-lg p-5 ${error ? 'border border-red-400/25' : ''}`}>
-      <p className={error ? 'text-red-100' : 'text-slate-300'}>{message}</p>
+      ) : (
+        <p className="text-center py-20 text-slate-500">No jobs match your search.</p>
+      )}
     </div>
   );
 }

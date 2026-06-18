@@ -178,6 +178,29 @@ router.get('/me/billing', authenticate, async (req, res, next) => {
   }
 });
 
+// Quiz scores — stored on Enrollment as quizAttempts array
+router.get('/me/quiz-scores', authenticate, async (req, res, next) => {
+  try {
+    const { Enrollment } = await import('../models/Enrollment.js');
+    const enrollments = await Enrollment.find({ student: req.user.id })
+      .select('quizAttempts course')
+      .populate('course', 'title slug');
+
+    const scores = enrollments.flatMap((e) =>
+      (e.quizAttempts || []).map((attempt) => ({
+        courseId:  e.course?._id,
+        title:     e.course?.title || 'Quiz',
+        score:     attempt.score ?? 0,
+        submittedAt: attempt.submittedAt,
+      }))
+    ).sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+
+    res.json(scores);
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
 
 function sanitizeUser(user) {

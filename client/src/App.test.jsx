@@ -27,11 +27,12 @@ function renderLanding() {
 }
 
 describe('SkillSphere app', () => {
-  it('renders the SkillSphere landing shell', () => {
+  it('renders the current SkillSphere landing shell', () => {
     renderLanding();
 
     expect(screen.getAllByText(/SkillSphere/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/AI powered career growth platform/i)).toBeInTheDocument();
-    expect(screen.getByText(/₹499\/month/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Learn smarter\.\s*Build proof\.\s*Get hired faster\./i })).toBeInTheDocument();
+    expect(screen.getByText(/AI powered learning \+ career growth/i)).toBeInTheDocument();
+    expect(screen.getByText(/₹999/i)).toBeInTheDocument();
   });
 });

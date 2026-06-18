@@ -1,306 +1,397 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { login, register, roleHomePath } from '../store/slices/authSlice';
-import { api } from '../services/api';
+import { motion } from 'framer-motion';
+import { Eye, EyeOff, Gift, Loader2 } from 'lucide-react';
+import { loginUser, registerUser } from '../store/slices/authSlice';
+import {api}  from '../services/api';
 
-// ─── Auth Pages (Login + Register) ───────────────────────────────────────────
-
-export function AuthPages({ page }) {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const refCode = searchParams.get('ref') || '';
-
-  const { status, error } = useSelector((s) => s.auth);
-  const loading = status === 'loading';
-
-  const [form, setForm] = useState({
-    name: '', email: '', password: '', role: 'student'
-  });
-
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (page === 'login') {
-      const result = await dispatch(login({ email: form.email, password: form.password }));
-      if (login.fulfilled.match(result)) navigate(roleHomePath(result.payload), { replace: true });
-    } else {
-      const payload = {
-        name: form.name,
-        email: form.email,
-        password: form.password,
-        role: form.role,
-      };
-      if (refCode) payload.referralCode = refCode;
-      const result = await dispatch(register(payload));
-      if (register.fulfilled.match(result)) navigate(roleHomePath(result.payload), { replace: true });
-    }
-  };
-
+/* ─── shared layout wrapper ─────────────────────────────────────────────── */
+function AuthLayout({ title, subtitle, children }) {
   return (
-    <div className="min-h-screen bg-night text-slate-100 flex items-center justify-center px-4">
-      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.35),transparent_30%),radial-gradient(circle_at_top_right,rgba(37,99,235,0.3),transparent_28%),linear-gradient(135deg,#050816,#0f172a_48%,#111827)]" />
+    <div className="min-h-screen bg-[#06070f] text-white flex">
+      {/* Left panel — tagline */}
+      <div className="hidden lg:flex lg:w-[45%] flex-col justify-center px-16 relative overflow-hidden">
+        {/* ambient glow */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_30%_50%,rgba(99,102,241,0.13),transparent)]" />
 
-      <div className="w-full max-w-md">
-
-        {/* Logo */}
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 text-lg font-black text-white">
-              S
-            </span>
-            <span className="text-xl font-bold">SkillSphere</span>
+        <div className="relative z-10">
+          <Link to="/" className="inline-flex items-center gap-2 mb-14">
+            <span className="grid h-9 w-9 place-items-center rounded-md bg-indigo-500 text-sm font-black text-white">S</span>
+            <span className="text-lg font-bold tracking-wide">SkillSphere</span>
           </Link>
-          <p className="text-sm text-slate-400">
-            {page === 'login' ? 'Welcome back' : 'Create your account'}
-          </p>
-        </div>
 
-        {/* Referral badge */}
-        {page === 'register' && refCode && (
-          <div className="mb-5 flex items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3">
-            <span className="text-lg">🎁</span>
-            <div>
-              <p className="text-sm font-semibold text-violet-200">You were referred!</p>
-              <p className="text-xs text-slate-400">
-                Referral code{' '}
-                <span className="font-mono font-semibold text-white">{refCode}</span>{' '}
-                will be applied automatically.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Card */}
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-8 backdrop-blur-xl">
-          <h1 className="mb-6 text-2xl font-black text-white">
-            {page === 'login' ? 'Sign in' : 'Get started'}
+          <h1 className="text-5xl font-black leading-[1.05] tracking-tight text-white">
+            Learn, build,
+            <br />
+            <span className="text-indigo-400">get hired.</span>
           </h1>
 
-          {error && (
-            <div className="mb-5 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {page === 'register' && (
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Full name</label>
-                <input
-                  className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
-                  onChange={set('name')}
-                  placeholder="Your name"
-                  required
-                  type="text"
-                  value={form.name}
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">Email address</label>
-              <input
-                className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
-                onChange={set('email')}
-                placeholder="you@email.com"
-                required
-                type="email"
-                value={form.email}
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">Password</label>
-              <input
-                className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
-                minLength={8}
-                onChange={set('password')}
-                placeholder={page === 'register' ? 'Min. 8 characters' : 'Your password'}
-                required
-                type="password"
-                value={form.password}
-              />
-            </div>
-
-            {page === 'register' && (
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">I am joining as</label>
-                <select
-                  className="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none focus:border-violet-500/50"
-                  onChange={set('role')}
-                  value={form.role}
-                >
-                  <option value="student">Student / Job seeker</option>
-                  <option value="trainer">Instructor / Trainer</option>
-                  <option value="recruiter">Recruiter</option>
-                </select>
-              </div>
-            )}
-
-            {/* Referral code — read-only visual confirmation */}
-            {page === 'register' && refCode && (
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Referral code</label>
-                <input
-                  className="w-full rounded-xl border border-violet-500/30 bg-violet-500/8 px-4 py-3 font-mono text-sm text-violet-200 outline-none"
-                  readOnly
-                  value={refCode}
-                />
-              </div>
-            )}
-
-            <button
-              className="mt-2 w-full rounded-xl bg-gradient-to-r from-violet-500 to-blue-500 py-3 font-semibold text-white disabled:opacity-60"
-              disabled={loading}
-              type="submit"
-            >
-              {loading
-                ? page === 'login' ? 'Signing in...' : 'Creating account...'
-                : page === 'login' ? 'Sign in' : 'Create account'}
-            </button>
-          </form>
-
-          {/* Forgot password link — login page only */}
-          {page === 'login' && (
-            <div className="mt-4 text-center">
-              <Link
-                to="/forgot-password"
-                className="text-xs text-slate-500 hover:text-slate-300 transition"
-              >
-                Forgot your password?
-              </Link>
-            </div>
-          )}
-
-          <p className="mt-6 text-center text-sm text-slate-500">
-            {page === 'login' ? (
-              <>
-                Don't have an account?{' '}
-                <Link to="/register" className="font-semibold text-violet-300 hover:text-violet-200">
-                  Sign up
-                </Link>
-              </>
-            ) : (
-              <>
-                Already have an account?{' '}
-                <Link to="/login" className="font-semibold text-violet-300 hover:text-violet-200">
-                  Sign in
-                </Link>
-              </>
-            )}
+          <p className="mt-5 text-base leading-7 text-slate-400 max-w-sm">
+            Join SkillSphere — the AI-powered learning &amp; job platform
+            trusted by thousands of students worldwide.
           </p>
         </div>
+      </div>
 
-        <p className="mt-6 text-center text-xs text-slate-600">
-          By continuing you agree to our{' '}
-          <a href="#" className="text-slate-500 hover:text-slate-300">Terms</a>{' '}
-          and{' '}
-          <a href="#" className="text-slate-500 hover:text-slate-300">Privacy Policy</a>.
-        </p>
+      {/* Right panel — form */}
+      <div className="flex flex-1 flex-col justify-center items-center px-5 py-12 lg:px-16">
+        {/* Mobile logo */}
+        <Link to="/" className="inline-flex items-center gap-2 mb-10 lg:hidden">
+          <span className="grid h-8 w-8 place-items-center rounded-md bg-indigo-500 text-sm font-black text-white">S</span>
+          <span className="font-bold tracking-wide">SkillSphere</span>
+        </Link>
+
+        <motion.div
+          className="w-full max-w-md"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+        >
+          <h2 className="text-2xl font-bold text-white">{title}</h2>
+          {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
+          <div className="mt-7">{children}</div>
+        </motion.div>
       </div>
     </div>
   );
 }
 
-// ─── Forgot Password ──────────────────────────────────────────────────────────
+/* ─── shared field component ─────────────────────────────────────────────── */
+function Field({ label, badge, children }) {
+  return (
+    <div>
+      <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+        {badge && <span className="text-indigo-400">{badge}</span>}
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
 
-export function ForgotPassword() {
-  const [email, setEmail] = useState('');
-  const [state, setState] = useState({ loading: false, message: '', error: '' });
+const inputCls =
+  'w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40';
+
+const selectCls =
+  'w-full rounded-md border border-white/10 bg-[#0d0e1a] px-3 py-2.5 text-sm text-white outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40 cursor-pointer';
+
+/* ─── Register ───────────────────────────────────────────────────────────── */
+export function Register() {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { loading } = useSelector((s) => s.auth);
+
+  const [form, setForm] = useState({
+    role: 'student',
+    name: '',
+    email: '',
+    password: '',
+    referralCode: '',
+  });
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setState({ loading: true, message: '', error: '' });
+    setError('');
+    if (!form.name.trim() || !form.email.trim() || !form.password) {
+      setError('Please fill in all required fields.');
+      return;
+    }
     try {
-      await api.post('/auth/forgot-password', { email });
-      setState({
-        loading: false,
-        message: 'If that email is registered, a reset link has been sent.',
-        error: '',
-      });
+      await dispatch(
+        registerUser({
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          password: form.password,
+          role: form.role,
+          ...(form.referralCode.trim() && { referralCode: form.referralCode.trim() }),
+        })
+      ).unwrap();
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err?.message || 'Registration failed. Please try again.');
+    }
+  };
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      subtitle="Join 12,000+ learners building real-world skills"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Role */}
+        <Field label="I am a">
+          <select className={selectCls} value={form.role} onChange={set('role')}>
+            <option value="student">Student</option>
+            <option value="trainer">Trainer</option>
+            <option value="recruiter">Recruiter</option>
+          </select>
+        </Field>
+
+        {/* Full name */}
+        <Field label="Full name">
+          <input
+            type="text"
+            className={inputCls}
+            autoComplete="name"
+            value={form.name}
+            onChange={set('name')}
+          />
+        </Field>
+
+        {/* Email */}
+        <Field label="Email">
+          <input
+            type="email"
+            className={inputCls}
+            autoComplete="email"
+            value={form.email}
+            onChange={set('email')}
+          />
+        </Field>
+
+        {/* Password */}
+        <Field label="Password">
+          <div className="relative">
+            <input
+              type={showPw ? 'text' : 'password'}
+              className={`${inputCls} pr-10`}
+              autoComplete="new-password"
+              value={form.password}
+              onChange={set('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPw((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition"
+              tabIndex={-1}
+            >
+              {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
+        </Field>
+
+        {/* Referral code */}
+        <Field label="Referral code" badge={<Gift size={12} />}>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-600 mr-0.5">
+              (optional)
+            </span>
+          </div>
+          <input
+            type="text"
+            className={inputCls}
+            placeholder="e.g. AB12CD34"
+            value={form.referralCode}
+            onChange={set('referralCode')}
+          />
+        </Field>
+
+        {/* Error */}
+        {error && (
+          <p className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
+
+        {/* Submit */}
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-indigo-500 py-3 text-sm font-bold text-white transition hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {loading && <Loader2 size={15} className="animate-spin" />}
+          Create account
+        </button>
+
+        <p className="text-center text-sm text-slate-500">
+          Already have an account?{' '}
+          <Link to="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
+            Log in
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
+  );
+}
+
+/* ─── Login ──────────────────────────────────────────────────────────────── */
+export function Login() {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { loading } = useSelector((s) => s.auth);
+
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      const result = await dispatch(
+        loginUser({ email: form.email.trim().toLowerCase(), password: form.password })
+      ).unwrap();
+      navigate(result?.user?.role === 'admin' ? '/admin' : '/dashboard');
+    } catch (err) {
+      setError(err?.message || 'Invalid email or password.');
+    }
+  };
+
+  return (
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to continue your learning journey"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Field label="Email">
+          <input
+            type="email"
+            className={inputCls}
+            autoComplete="email"
+            value={form.email}
+            onChange={set('email')}
+          />
+        </Field>
+
+        <Field label="Password">
+          <div className="relative">
+            <input
+              type={showPw ? 'text' : 'password'}
+              className={`${inputCls} pr-10`}
+              autoComplete="current-password"
+              value={form.password}
+              onChange={set('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPw((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition"
+              tabIndex={-1}
+            >
+              {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
+        </Field>
+
+        {error && (
+          <p className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-500 py-3 text-sm font-bold text-white transition hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {loading && <Loader2 size={15} className="animate-spin" />}
+          Log in
+        </button>
+
+        <div className="mt-2 flex items-center justify-between text-sm">
+          <Link
+            to="/forgot-password"
+            className="text-slate-500 transition hover:text-indigo-400"
+          >
+            Forgot password?
+          </Link>
+          <Link
+            to="/register"
+            className="font-bold text-indigo-400 transition hover:text-white"
+          >
+            Create account
+          </Link>
+        </div>
+      </form>
+    </AuthLayout>
+  );
+}
+
+/* ─── Forgot password ────────────────────────────────────────────────────── */
+export function ForgotPassword() {
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState({ loading: false, message: '', token: '', error: '' });
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setState({ loading: true, message: '', token: '', error: '' });
+    try {
+      const { data } = await api.post('/auth/forgot-password', { email });
+      setState({ loading: false, message: data.message, token: data.resetToken || '', error: '' });
       setEmail('');
     } catch (err) {
       setState({
         loading: false,
         message: '',
-        error: err.response?.data?.message || 'Unable to send reset email. Please try again.',
+        token: '',
+        error: err.response?.data?.message || 'Unable to generate reset link.',
       });
     }
   };
 
   return (
-    <div className="min-h-screen bg-night text-slate-100 flex items-center justify-center px-4">
-      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(124,58,237,0.35),transparent_30%),radial-gradient(circle_at_top_right,rgba(37,99,235,0.3),transparent_28%),linear-gradient(135deg,#050816,#0f172a_48%,#111827)]" />
+    <AuthLayout
+      title="Reset access"
+      subtitle="Generate a secure reset token and return to your learning workspace."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {state.message && (
+          <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+            {state.message}
+          </div>
+        )}
+        {state.token && (
+          <div className="rounded-md border border-violet-500/20 bg-violet-500/10 p-3 font-mono text-xs text-violet-200 break-all">
+            Dev reset token: {state.token}
+          </div>
+        )}
+        {state.error && (
+          <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {state.error}
+          </div>
+        )}
 
-      <div className="w-full max-w-md">
+        <Field label="Email">
+          <input
+            type="email"
+            className={inputCls}
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </Field>
 
-        {/* Logo */}
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 text-lg font-black text-white">
-              S
-            </span>
-            <span className="text-xl font-bold">SkillSphere</span>
+        <button
+          type="submit"
+          disabled={state.loading}
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-500 py-3 text-sm font-bold text-white transition hover:bg-indigo-400 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {state.loading && <Loader2 size={15} className="animate-spin" />}
+          Send reset link
+        </button>
+
+        <p className="text-center text-sm text-slate-500">
+          Remembered it?{' '}
+          <Link to="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
+            Back to log in
           </Link>
-          <p className="text-sm text-slate-400">Reset your password</p>
-        </div>
-
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-8 backdrop-blur-xl">
-          <h1 className="mb-2 text-2xl font-black text-white">Forgot password</h1>
-          <p className="mb-6 text-sm text-slate-400">
-            Enter your registered email and we'll send you a reset link.
-          </p>
-
-          {state.message && (
-            <div className="mb-5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-              {state.message}
-            </div>
-          )}
-          {state.error && (
-            <div className="mb-5 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-              {state.error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">Email address</label>
-              <input
-                className="w-full rounded-xl border border-white/10 bg-white/6 px-4 py-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@email.com"
-                required
-                type="email"
-                value={email}
-              />
-            </div>
-            <button
-              className="w-full rounded-xl bg-gradient-to-r from-violet-500 to-blue-500 py-3 font-semibold text-white disabled:opacity-60"
-              disabled={state.loading || !!state.message}
-              type="submit"
-            >
-              {state.loading ? 'Sending...' : 'Send reset link'}
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Remembered it?{' '}
-            <Link to="/login" className="font-semibold text-violet-300 hover:text-violet-200">
-              Sign in
-            </Link>
-          </p>
-        </div>
-
-        <p className="mt-6 text-center text-xs text-slate-600">
-          By continuing you agree to our{' '}
-          <a href="#" className="text-slate-500 hover:text-slate-300">Terms</a>{' '}
-          and{' '}
-          <a href="#" className="text-slate-500 hover:text-slate-300">Privacy Policy</a>.
         </p>
-      </div>
-    </div>
+      </form>
+    </AuthLayout>
   );
+}
+
+/* ─── default export kept for router backwards-compat ───────────────────── */
+export default function AuthPages({ page }) {
+  if (page === 'login') return <Login />;
+  if (page === 'forgot') return <ForgotPassword />;
+  return <Register />;
 }

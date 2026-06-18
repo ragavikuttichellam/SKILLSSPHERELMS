@@ -17,6 +17,7 @@ const { Course } = await import('../models/Course.js');
 const { Enrollment } = await import('../models/Enrollment.js');
 const { Job } = await import('../models/Job.js');
 const { Application } = await import('../models/Application.js');
+const { CodingChallenge } = await import('../models/CodingChallenge.js');
 const { getCoursePaymentAmount } = await import('../services/payment.service.js');
 
 let mongo;
@@ -135,5 +136,42 @@ describe('security hardening', () => {
   it('derives payment amount from course price, not client input', () => {
     expect(getCoursePaymentAmount({ premium: true, price: 499 })).toBe(49900);
     expect(getCoursePaymentAmount({ premium: false, price: 499 })).toBeNull();
+  });
+
+  it('lists published coding challenges and runs JavaScript submissions', async () => {
+    const student = await User.create({ name: 'Student', email: 'coder@example.com', role: ROLES.STUDENT });
+    const challenge = await CodingChallenge.create({
+      title: 'Echo Input',
+      slug: 'echo-input',
+      description: 'Return the provided input.',
+      difficulty: 'easy',
+      language: 'javascript',
+      starterCode: 'function solve(input) { return input; }',
+      testCases: [
+        { stdin: 'SkillSphere', expectedOutput: 'SkillSphere' },
+        { stdin: 'Hidden', expectedOutput: 'Hidden', hidden: true }
+      ]
+    });
+
+    const list = await request(app)
+      .get('/api/coding/challenges')
+      .set('Authorization', `Bearer ${tokenFor(student)}`);
+
+    const run = await request(app)
+      .post(`/api/coding/challenges/${challenge.id}/run`)
+      .set('Authorization', `Bearer ${tokenFor(student)}`)
+      .send({ code: 'function solve(input) { return input; }', stdin: 'SkillSphere' });
+
+    const submit = await request(app)
+      .post(`/api/coding/challenges/${challenge.id}/submit`)
+      .set('Authorization', `Bearer ${tokenFor(student)}`)
+      .send({ code: 'function solve(input) { return input; }' });
+
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(run.status).toBe(200);
+    expect(run.body.stdout).toBe('SkillSphere');
+    expect(submit.status).toBe(200);
+    expect(submit.body.passed).toBe(true);
   });
 });

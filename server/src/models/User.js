@@ -49,6 +49,8 @@ const userSchema = new mongoose.Schema({
     tokenId: String,
     createdAt: { type: Date, default: Date.now }
   }],
+  passwordResetTokenHash: { type: String, select: false },
+  passwordResetExpiresAt: { type: Date, select: false },
   resume: resumeSchema,
   recentViewedCourses: [{
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { body, validationResult } from 'express-validator';
 import { User } from '../models/User.js';
 import { ROLES } from '../constants/roles.js';
@@ -13,6 +14,18 @@ const refreshCookieOptions = {
   sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
   secure: env.NODE_ENV === 'production'
 };
+
+function signInResponse(res, user, status = 200) {
+  const refresh = createRefreshToken(user);
+  user.refreshTokens.push({ tokenId: refresh.tokenId });
+  return user.save().then(() => {
+    res.cookie('refreshToken', refresh.token, refreshCookieOptions);
+    res.status(status).json({
+      user: sanitizeUser(user),
+      accessToken: createAccessToken(user)
+    });
+  });
+}
 
 // ── Register ──────────────────────────────────────────────────────────────────
 
@@ -47,15 +60,7 @@ router.post('/register',
         // Silent fail if the code doesn't match — don't block registration over a bad ref code.
       }
 
-      const refresh = createRefreshToken(user);
-      user.refreshTokens.push({ tokenId: refresh.tokenId });
-      await user.save();   // pre('save') hook generates referralCode for the new user here
-
-      res.cookie('refreshToken', refresh.token, refreshCookieOptions);
-      res.status(201).json({
-        user: sanitizeUser(user),
-        accessToken: createAccessToken(user)
-      });
+      await signInResponse(res, user, 201);
     } catch (error) {
       next(error);
     }
@@ -81,12 +86,45 @@ router.post('/login',
       const valid = user ? await user.verifyPassword(password) : false;
       if (!user || !valid) return res.status(401).json({ message: 'Invalid credentials' });
 
-      const refresh = createRefreshToken(user);
-      user.refreshTokens.push({ tokenId: refresh.tokenId });
-      await user.save();
+      await signInResponse(res, user);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
-      res.cookie('refreshToken', refresh.token, refreshCookieOptions);
-      res.json({ user: sanitizeUser(user), accessToken: createAccessToken(user) });
+router.post('/google',
+  body('credential').isString().notEmpty(),
+  async (req, res, next) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+      if (!env.GOOGLE_CLIENT_ID) return res.status(503).json({ message: 'Google login is not configured' });
+
+      const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(req.body.credential)}`);
+      if (!response.ok) return res.status(401).json({ message: 'Invalid Google credential' });
+
+      const profile = await response.json();
+      if (profile.aud !== env.GOOGLE_CLIENT_ID || !profile.email_verified) {
+        return res.status(401).json({ message: 'Google credential verification failed' });
+      }
+
+      const email = profile.email.toLowerCase().trim();
+      let user = await User.findOne({ email }).select('+passwordHash name email role avatarUrl refreshTokens referralCode referralCount googleId');
+      if (!user) {
+        user = new User({
+          name: profile.name || email.split('@')[0],
+          email,
+          role: ROLES.STUDENT,
+          googleId: profile.sub,
+          avatarUrl: profile.picture
+        });
+      } else {
+        user.googleId = user.googleId || profile.sub;
+        user.avatarUrl = user.avatarUrl || profile.picture;
+      }
+
+      await signInResponse(res, user, user.isNew ? 201 : 200);
     } catch (error) {
       next(error);
     }
@@ -101,7 +139,21 @@ router.post('/forgot-password',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      res.status(501).json({ message: 'Forgot-password email is not yet implemented' });
+
+      const email = req.body.email?.toLowerCase().trim();
+      const user = await User.findOne({ email }).select('+passwordResetTokenHash +passwordResetExpiresAt');
+      const resetToken = crypto.randomBytes(32).toString('hex');
+
+      if (user) {
+        user.passwordResetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+        user.passwordResetExpiresAt = new Date(Date.now() + 1000 * 60 * 30);
+        await user.save();
+      }
+
+      res.json({
+        message: 'If that email is registered, a reset link has been generated.',
+        resetToken: env.NODE_ENV === 'production' ? undefined : resetToken
+      });
     } catch (error) {
       next(error);
     }
@@ -117,7 +169,20 @@ router.post('/reset-password',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      res.status(501).json({ message: 'Reset-password is not yet implemented' });
+      const tokenHash = crypto.createHash('sha256').update(req.body.token).digest('hex');
+      const user = await User.findOne({
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { $gt: new Date() }
+      }).select('+passwordHash +passwordResetTokenHash +passwordResetExpiresAt refreshTokens');
+
+      if (!user) return res.status(400).json({ message: 'Invalid or expired reset token' });
+
+      await user.setPassword(req.body.password);
+      user.passwordResetTokenHash = undefined;
+      user.passwordResetExpiresAt = undefined;
+      user.refreshTokens = [];
+      await user.save();
+      res.json({ message: 'Password reset successfully' });
     } catch (error) {
       next(error);
     }

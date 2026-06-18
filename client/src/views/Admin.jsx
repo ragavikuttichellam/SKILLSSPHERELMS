@@ -25,7 +25,7 @@ const moduleConfig = {
 };
 
 const adminLinks = [
-  ['Dashboard', '/admin/dashboard'],
+  ['Dashboard', '/admin'],
   ['Users', '/admin/users'],
   ['Courses', '/admin/courses'],
   ['Jobs', '/admin/jobs'],
