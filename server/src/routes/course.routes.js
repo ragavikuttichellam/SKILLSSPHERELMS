@@ -84,6 +84,51 @@ router.get('/:slug', async (req, res, next) => {
   }
 });
 
+
+// ── Admin: Create course ──────────────────────────────────────────────────────
+router.post('/', authenticate, authorize(ROLES.ADMIN, ROLES.TRAINER), async (req, res, next) => {
+  try {
+    const { title, description, price, category, level, thumbnail, lessons } = req.body;
+    if (!title?.trim()) return res.status(400).json({ message: 'Title is required' });
+
+    // Build slug from title
+    const baseSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const count = await Course.countDocuments({ slug: { $regex: `^${baseSlug}` } });
+    const slug = count ? `${baseSlug}-${count}` : baseSlug;
+
+    const course = new Course({
+      title: title.trim(),
+      slug,
+      description: description?.trim() || '',
+      price: Number(price) || 0,
+      category: category || 'Web Development',
+      level: level || 'beginner',
+      thumbnail: thumbnail?.trim() || '',
+      trainer: req.user._id,
+      lessons: lessons || [],
+      published: false,
+    });
+
+    await course.save();
+    await course.populate('trainer', 'name avatarUrl');
+    res.status(201).json(course);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ── Admin: Delete course ──────────────────────────────────────────────────────
+router.delete('/:id', authenticate, authorize(ROLES.ADMIN), async (req, res, next) => {
+  try {
+    const course = await Course.findById(req.params.id);
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    await Course.deleteOne({ _id: req.params.id });
+    res.json({ message: 'Course deleted successfully' });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // FIX: changed POST '/' to POST '/:id/enroll' so req.params.id is available
 router.post('/:id/enroll', authenticate, authorize(ROLES.STUDENT), async (req, res, next) => {
   try {

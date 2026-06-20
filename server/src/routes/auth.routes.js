@@ -260,10 +260,24 @@ function sanitizeUser(user) {
     role: user.role,
     avatarUrl: user.avatarUrl,
     company: user.company,
+    skills: user.skills,
+    education: user.education,
+    experience: user.experience,
+    socialLinks: user.socialLinks,
+    portfolioLinks: user.portfolioLinks,
     settings: user.settings,
     resume: user.resume,
-    referralCode: user.referralCode,     // needed by Profile referral link
-    referralCount: user.referralCount    // how many people this user has referred
+    enrolledCourses: user.enrolledCourses,
+    savedJobs: user.savedJobs,
+    // Gamification — needed by Dashboard and Badges pages
+    xp: user.xp ?? 0,
+    level: user.level ?? 1,
+    streak: user.streak ?? 0,
+    xpToNext: 200,
+    badges: user.badges ?? [],
+    // Referral — needed by Profile/Refer page
+    referralCode: user.referralCode,
+    referralCount: user.referralCount ?? 0,
   };
 }
 

@@ -4,7 +4,7 @@ const TOKEN_KEY = 'skillsphere_access_token';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
-  withCredentials: true
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {

@@ -4,7 +4,7 @@ import { MessageCircle, Send, Paperclip } from 'lucide-react';
 import { api } from '../services/api';
 import { io } from 'socket.io-client';
 
-const SERVER_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+const SERVER_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
 
 function timeAgo(date) {
   const s = Math.floor((Date.now() - new Date(date)) / 1000);
@@ -133,11 +133,11 @@ export default function Chat() {
                   key={conv._id}
                   onClick={() => setActiveConv(conv)}
                   className={`flex w-full items-center gap-3 px-4 py-3 text-left transition ${
-                    activeConv?._id === conv._id ? 'bg-violet-600/15' : 'hover:bg-white/4'
+                    activeConv?._id === conv._id ? 'bg-indigo-500/15' : 'hover:bg-white/4'
                   }`}
                 >
                   <div className="relative">
-                    <div className="grid h-9 w-9 place-items-center rounded-full bg-violet-600 text-sm font-bold text-white">
+                    <div className="grid h-9 w-9 place-items-center rounded-full bg-indigo-500 text-sm font-bold text-white">
                       {other?.name?.[0] || '?'}
                     </div>
                     {online && (
@@ -166,7 +166,7 @@ export default function Chat() {
               return (
                 <>
                   <div className="relative">
-                    <div className="grid h-9 w-9 place-items-center rounded-full bg-violet-600 text-sm font-bold text-white">
+                    <div className="grid h-9 w-9 place-items-center rounded-full bg-indigo-500 text-sm font-bold text-white">
                       {other?.name?.[0] || '?'}
                     </div>
                     {online && <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0d0d0f]" />}
@@ -193,17 +193,17 @@ export default function Chat() {
               return (
                 <div key={i} className={`flex gap-2 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
                   {!isMe && (
-                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-violet-600 text-xs font-bold text-white">
+                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-indigo-500 text-xs font-bold text-white">
                       {msg.senderName?.[0] || '?'}
                     </div>
                   )}
                   <div className={`max-w-[70%] rounded-xl px-4 py-2.5 text-sm ${
                     isMe
-                      ? 'bg-violet-600 text-white rounded-tr-sm'
+                      ? 'bg-indigo-500 text-white rounded-tr-sm'
                       : 'bg-[#18181b] border border-white/8 text-slate-200 rounded-tl-sm'
                   }`}>
                     <p className="whitespace-pre-wrap">{msg.content}</p>
-                    <p className={`mt-1 text-right text-[10px] ${isMe ? 'text-violet-200' : 'text-slate-600'}`}>
+                    <p className={`mt-1 text-right text-[10px] ${isMe ? 'text-indigo-200' : 'text-slate-600'}`}>
                       {timeAgo(msg.createdAt)}
                     </p>
                   </div>
@@ -227,7 +227,7 @@ export default function Chat() {
               <Paperclip size={18} />
             </button>
             <input
-              className="flex-1 rounded-xl border border-white/10 bg-[#18181b] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+              className="flex-1 rounded-xl border border-white/10 bg-[#18181b] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
               placeholder="Type a message..."
               value={input}
               onChange={(e) => { setInput(e.target.value); handleTyping(); }}
@@ -236,7 +236,7 @@ export default function Chat() {
             <button
               onClick={sendMessage}
               disabled={sending || !input.trim()}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-600 text-white hover:bg-violet-500 disabled:opacity-40 transition"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500 text-white hover:bg-indigo-400 disabled:opacity-40 transition"
             >
               <Send size={16} />
             </button>

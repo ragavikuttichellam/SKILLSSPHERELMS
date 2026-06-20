@@ -100,8 +100,8 @@ export default function Dashboard() {
   const xpProgress = Math.min(100, Math.round(((xp % xpToNext) / xpToNext) * 100));
 
   const metrics = [
-    { icon: BookOpen, label: 'Courses Enrolled', value: loading ? '—' : learning.length, accent: 'bg-violet-500/15 text-violet-200' },
-    { icon: Trophy, label: 'Quizzes Taken', value: loading ? '—' : quizScores.length, accent: 'bg-fuchsia-500/15 text-fuchsia-200' },
+    { icon: BookOpen, label: 'Courses Enrolled', value: loading ? '—' : learning.length, accent: 'bg-indigo-500/15 text-indigo-200' },
+    { icon: Trophy, label: 'Quizzes Taken', value: loading ? '—' : quizScores.length, accent: 'bg-indigo-500/15 text-indigo-200' },
     { icon: GraduationCap, label: 'Certificates Earned', value: loading ? '—' : certificates.length, accent: 'bg-blue-500/15 text-blue-200' },
     { icon: BriefcaseBusiness, label: 'Job Applications', value: loading ? '—' : applications.length, accent: 'bg-emerald-500/15 text-emerald-200' }
   ];
@@ -110,10 +110,10 @@ export default function Dashboard() {
     <div className="space-y-6">
       <section className="glass-panel overflow-hidden rounded-xl">
         <div className="relative p-6 md:p-8">
-          <div className="absolute right-0 top-0 h-56 w-56 rounded-full bg-violet-500/20 blur-3xl" />
+          <div className="absolute right-0 top-0 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
           <div className="relative grid gap-8 lg:grid-cols-[1fr_380px] lg:items-center">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.24em] text-violet-300">Student cockpit</p>
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-indigo-300">Student cockpit</p>
               <h1 className="mt-3 text-4xl font-black leading-tight text-white md:text-5xl">
                 Welcome back, <span className="gradient-text">{user?.name || 'Learner'}</span>
               </h1>
@@ -132,25 +132,25 @@ export default function Dashboard() {
                 </div>
                 <div className="rounded-lg border border-white/10 bg-black/20 p-4">
                   <p className="text-xs uppercase tracking-widest text-slate-500">Badges</p>
-                  <p className="mt-2 flex items-center gap-2 text-3xl font-black text-white">{badgeCount}<Medal className="text-fuchsia-300" size={22} /></p>
+                  <p className="mt-2 flex items-center gap-2 text-3xl font-black text-white">{badgeCount}<Medal className="text-indigo-300" size={22} /></p>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-violet-400/25 bg-violet-500/10 p-5">
+            <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 p-5">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-bold text-white">XP Progress</p>
                   <p className="mt-1 text-xs text-slate-400">{xp % xpToNext} / {xpToNext} XP to level {level + 1}</p>
                 </div>
-                <Award className="text-violet-200" size={30} />
+                <Award className="text-indigo-200" size={30} />
               </div>
               <div className="mt-5 h-3 overflow-hidden rounded-full bg-black/35">
-                <div className="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-purple-400 transition-all duration-700" style={{ width: `${xpProgress}%` }} />
+                <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-indigo-400 to-indigo-300 transition-all duration-700" style={{ width: `${xpProgress}%` }} />
               </div>
               <div className="mt-5 grid grid-cols-7 gap-1">
                 {Array.from({ length: 7 }).map((_, index) => (
-                  <div key={index} className={`h-8 rounded-md ${index < Math.min(streak, 7) ? 'bg-violet-400/80' : 'bg-white/8'}`} />
+                  <div key={index} className={`h-8 rounded-md ${index < Math.min(streak, 7) ? 'bg-indigo-400/80' : 'bg-white/8'}`} />
                 ))}
               </div>
               <p className="mt-3 flex items-center gap-2 text-xs text-slate-400">
@@ -169,7 +169,7 @@ export default function Dashboard() {
         <div className="glass-panel rounded-xl p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-violet-300">Continue learning</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-indigo-300">Continue learning</p>
               <h2 className="mt-2 text-2xl font-black text-white">Resume your highest momentum course</h2>
             </div>
             <Link to="/courses" className="hidden rounded-lg border border-white/10 px-4 py-2 text-sm font-bold text-slate-200 transition hover:bg-white/8 sm:block">
@@ -209,7 +209,7 @@ export default function Dashboard() {
                     <span>{continueCourse.progressPercent || 0}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-black/40">
-                    <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500" style={{ width: `${continueCourse.progressPercent || 0}%` }} />
+                    <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-indigo-400" style={{ width: `${continueCourse.progressPercent || 0}%` }} />
                   </div>
                   <Link
                     to={`/learn/${continueCourse.course?._id}/${continueCourse.lastLessonId || continueCourse.course?.lessons?.[0]?._id || ''}`}
@@ -222,7 +222,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="mt-6 rounded-xl border border-dashed border-white/14 bg-white/[0.03] p-10 text-center">
-              <BookOpen className="mx-auto text-violet-300" size={34} />
+              <BookOpen className="mx-auto text-indigo-300" size={34} />
               <p className="mt-3 font-bold text-white">No active courses yet</p>
               <p className="mt-1 text-sm text-slate-500">Enroll in a course to unlock learning progress, quizzes, notes, and certificates.</p>
               <Link to="/courses" className="mt-5 inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-slate-950">
@@ -235,15 +235,15 @@ export default function Dashboard() {
         <div className="glass-panel rounded-xl p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-violet-300">AI tools</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-indigo-300">AI tools</p>
               <h2 className="mt-2 text-2xl font-black text-white">Career co-pilot</h2>
             </div>
-            <Sparkles className="text-violet-200" size={28} />
+            <Sparkles className="text-indigo-200" size={28} />
           </div>
           <div className="mt-5 space-y-3">
             {aiTools.map(({ label, desc, to, icon: Icon }) => (
-              <Link key={label} to={to} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.045] p-3 transition hover:border-violet-300/35 hover:bg-white/[0.07]">
-                <span className="grid h-10 w-10 place-items-center rounded-lg bg-violet-500/14 text-violet-200">
+              <Link key={label} to={to} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.045] p-3 transition hover:border-indigo-300/35 hover:bg-white/[0.07]">
+                <span className="grid h-10 w-10 place-items-center rounded-lg bg-indigo-500/14 text-indigo-200">
                   <Icon size={18} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -274,7 +274,7 @@ export default function Dashboard() {
                     <p className="truncate text-sm font-bold text-white">{score.title}</p>
                     <p className="text-xs text-slate-500">{score.submittedAt ? new Date(score.submittedAt).toLocaleDateString() : 'Recently submitted'}</p>
                   </div>
-                  <span className="rounded-full bg-violet-500/15 px-3 py-1 text-sm font-black text-violet-100">{score.score}%</span>
+                  <span className="rounded-full bg-indigo-500/15 px-3 py-1 text-sm font-black text-indigo-100">{score.score}%</span>
                 </div>
               ))
             ) : (
@@ -288,7 +288,7 @@ export default function Dashboard() {
         <div className="glass-panel rounded-xl p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-black text-white">Achievement momentum</h2>
-            <Link to="/badges" className="text-sm font-bold text-violet-200 hover:text-white">View badges</Link>
+            <Link to="/badges" className="text-sm font-bold text-indigo-200 hover:text-white">View badges</Link>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {[
@@ -297,11 +297,11 @@ export default function Dashboard() {
               ['Career Ready', 'Submit resume and mock interview', '76%']
             ].map(([title, desc, pct]) => (
               <div key={title} className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
-                <Trophy className="text-fuchsia-300" size={22} />
+                <Trophy className="text-indigo-300" size={22} />
                 <p className="mt-3 font-bold text-white">{title}</p>
                 <p className="mt-1 min-h-10 text-xs leading-5 text-slate-500">{desc}</p>
                 <div className="mt-4 h-1.5 rounded-full bg-black/35">
-                  <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500" style={{ width: pct }} />
+                  <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-indigo-400" style={{ width: pct }} />
                 </div>
               </div>
             ))}

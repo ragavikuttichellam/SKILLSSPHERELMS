@@ -60,7 +60,7 @@ export default function Badges() {
           </p>
           <p className="mt-2 text-5xl font-black text-white">{level}</p>
           <div className="mt-3 h-2 rounded-full bg-white/8">
-            <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500" style={{ width: `${xpPct}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-indigo-400" style={{ width: `${xpPct}%` }} />
           </div>
           <p className="mt-1 text-xs text-slate-500">{xp % xpToNext} / {xpToNext} XP to next level</p>
         </div>
@@ -97,7 +97,7 @@ export default function Badges() {
               }`}
             >
               {!isEarned && (
-                <span className="absolute right-2 top-2 text-slate-600">
+                <span className="absolute right-2 top-2 text-slate-500">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 </span>
               )}

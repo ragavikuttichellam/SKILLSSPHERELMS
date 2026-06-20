@@ -92,10 +92,8 @@ userSchema.pre('save', async function generateReferralCode() {
 userSchema.methods.setPassword = async function setPassword(password) {
   this.passwordHash = await bcrypt.hash(password, 12);
 };
-
-userSchema.methods.verifyPassword = function verifyPassword(password) {
+userSchema.methods.verifyPassword = async function(password) {
   if (!this.passwordHash) return false;
-  return bcrypt.compare(password, this.passwordHash);
+  return await bcrypt.compare(password.trim(), this.passwordHash);
 };
-
 export const User = mongoose.model('User', userSchema);

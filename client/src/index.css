@@ -8,18 +8,27 @@ body {
   background: #050505;
   color: #e5e7eb;
 }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("https://www.transparenttextures.com/patterns/noise.png");
+  opacity: 0.03;
+  pointer-events: none;
+  z-index: -1;
+}
 
 * {
   box-sizing: border-box;
 }
 
 .glass-panel {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background:
-    linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(255, 255, 255, 0.035)),
-    rgba(12, 12, 16, 0.78);
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(22px);
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(15,15,20,.55);
+  backdrop-filter: blur(28px);
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.03),
+    0 24px 80px rgba(0,0,0,.5);
 }
 
 .gradient-text {
@@ -35,15 +44,18 @@ body {
 }
 
 .premium-page::before {
-  background:
-    radial-gradient(circle at 12% 12%, rgba(124, 58, 237, 0.24), transparent 30%),
-    radial-gradient(circle at 88% 8%, rgba(168, 85, 247, 0.16), transparent 28%),
-    radial-gradient(circle at 55% 92%, rgba(59, 130, 246, 0.12), transparent 28%);
   content: "";
-  inset: -24px;
-  pointer-events: none;
   position: fixed;
+  inset: -100px;
   z-index: -1;
+  pointer-events: none;
+
+  background:
+    radial-gradient(circle at 15% 15%, rgba(139,92,246,.35), transparent 35%),
+    radial-gradient(circle at 85% 10%, rgba(59,130,246,.25), transparent 30%),
+    radial-gradient(circle at 50% 90%, rgba(168,85,247,.18), transparent 35%);
+
+  filter: blur(40px);
 }
 
 .gradient-button {
@@ -121,4 +133,20 @@ body {
   position: absolute;
   right: 0;
   top: 50%;
+}
+ 
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    #7c3aed,
+    #8b5cf6
+  );
+  border-radius: 999px;
 }

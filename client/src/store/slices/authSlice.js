@@ -19,7 +19,7 @@ export function roleHomePath(user) {
   return user?.role === 'admin' ? '/admin' : '/dashboard';
 }
 
-export const loginUser = createAsyncThunk('auth/login', async (payload, { rejectWithValue }) => {
+export const login = createAsyncThunk('auth/login', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await api.post('/auth/login', payload);
     localStorage.setItem(TOKEN_KEY, data.accessToken);
@@ -31,7 +31,7 @@ export const loginUser = createAsyncThunk('auth/login', async (payload, { reject
   }
 });
 
-export const registerUser = createAsyncThunk('auth/register', async (payload, { rejectWithValue }) => {
+export const register = createAsyncThunk('auth/register', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await api.post('/auth/register', payload);
     localStorage.setItem(TOKEN_KEY, data.accessToken);
@@ -53,7 +53,7 @@ export const loadSession = createAsyncThunk('auth/loadSession', async (_, { reje
   }
 });
 
-export const logoutUser = createAsyncThunk('auth/logoutUser', async (_, { rejectWithValue }) => {
+export const logoutUser = createAsyncThunk('auth/logout', async (_, { rejectWithValue }) => {
   try {
     await api.post('/auth/logout');
     clearStoredToken();
@@ -74,7 +74,7 @@ const authSlice = createSlice({
     error: null
   },
   reducers: {
-    logout(state) {
+    logoutUser(state) {
       state.user = null;
       state.isAuthenticated = false;
       state.isInitializing = false;
@@ -98,11 +98,11 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(loginUser.pending, (state) => {
+      .addCase(login.pending, (state) => {
         state.status = 'loading';
         state.error = null;
       })
-      .addCase(loginUser.fulfilled, (state, action) => {
+      .addCase(login.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.user = action.payload;
         state.isAuthenticated = true;
@@ -110,7 +110,7 @@ const authSlice = createSlice({
         state.isInitialized = true;
         state.error = null;
       })
-      .addCase(loginUser.rejected, (state, action) => {
+      .addCase(login.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload ?? action.error?.message ?? 'Unable to login';
         state.isAuthenticated = false;
@@ -118,11 +118,11 @@ const authSlice = createSlice({
         state.isInitializing = false;
         state.isInitialized = true;
       })
-      .addCase(registerUser.pending, (state) => {
+      .addCase(register.pending, (state) => {
         state.status = 'loading';
         state.error = null;
       })
-      .addCase(registerUser.fulfilled, (state, action) => {
+      .addCase(register.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.user = action.payload;
         state.isAuthenticated = true;
@@ -130,7 +130,7 @@ const authSlice = createSlice({
         state.isInitialized = true;
         state.error = null;
       })
-      .addCase(registerUser.rejected, (state, action) => {
+      .addCase(register.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload ?? action.error?.message ?? 'Unable to register';
         state.isAuthenticated = false;

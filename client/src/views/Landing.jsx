@@ -39,7 +39,7 @@ export default function Landing() {
     <div className="min-h-screen bg-[#06070f] text-white">
 
       {/* ── Navbar ── */}
-      <header className="fixed left-0 right-0 top-0 z-40 border-b border-white/8 bg-[#06070f]/80 px-5 py-4 backdrop-blur-xl">
+      <header className="fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#06070f]/95 px-6 py-3.5 backdrop-blur-xl shadow-lg shadow-black/30">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
 
           {/* Logo */}
@@ -49,12 +49,13 @@ export default function Landing() {
           </Link>
 
           {/* Nav — Pricing only visible link, matching reference */}
-          <nav className="hidden items-center gap-6 text-sm text-slate-400 md:flex">
+          
+          {/* Actions */}
+          <div className="flex items-center gap-2 text-sm">
+            <nav className="flex items-center gap-2 text-sm text-slate-400">
             <a href="#pricing" className="transition hover:text-white">Pricing</a>
           </nav>
 
-          {/* Actions */}
-          <div className="flex items-center gap-2 text-sm">
             <Link
               to="/login"
               className="rounded-md px-3 py-2 font-medium text-slate-300 transition hover:text-white hover:bg-white/8"

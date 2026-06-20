@@ -2,8 +2,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
-import * as pdfjsLib from "pdfjs-dist";
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 import {
   Bot,
   BrainCircuit,
@@ -130,13 +128,13 @@ export function CourseDetails() {
             {enrollment ? (
               <Link
                 to={`/learn/${course._id}/${enrollment.lastLessonId || firstLessonId || ""}`}
-                className="rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-5 py-3 font-semibold text-white"
+                className="rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-5 py-3 font-semibold text-white"
               >
                 Continue Learning
               </Link>
             ) : (
               <button
-                className="rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-5 py-3 font-semibold text-white disabled:opacity-60"
+                className="rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-5 py-3 font-semibold text-white disabled:opacity-60"
                 disabled={actionState.loading}
                 onClick={enroll}
                 type="button"
@@ -359,7 +357,7 @@ export function VideoLearning() {
           </p>
           <div className="mt-5 h-2 rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-400"
+              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-indigo-400"
               style={{ width: `${data.enrollment?.progressPercent || 0}%` }}
             />
           </div>
@@ -367,7 +365,7 @@ export function VideoLearning() {
             {data.enrollment?.progressPercent || 0}% complete
           </p>
           <button
-            className="mt-5 rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-5 py-3 font-semibold text-white disabled:opacity-60"
+            className="mt-5 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-5 py-3 font-semibold text-white disabled:opacity-60"
             disabled={saving}
             onClick={() => markCompleted(activeLesson._id)}
             type="button"
@@ -531,7 +529,7 @@ export function AiAssistant() {
           />
           <div className="mt-4 flex gap-2">
             <button
-              className="rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+              className="rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
               disabled={state.loading}
               onClick={() => run("chat")}
               type="button"
@@ -595,7 +593,7 @@ export function AiAssistant() {
             value={resumeText}
           />
           <button
-            className="mt-4 rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+            className="mt-4 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
             disabled={state.loading}
             onClick={() => run("resume")}
             type="button"
@@ -614,7 +612,7 @@ export function AiAssistant() {
             value={interviewRole}
           />
           <button
-            className="mt-4 rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+            className="mt-4 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
             disabled={state.loading}
             onClick={() => run("interview")}
             type="button"
@@ -633,7 +631,7 @@ export function AiAssistant() {
             value={roadmapGoal}
           />
           <button
-            className="mt-4 rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+            className="mt-4 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
             disabled={state.loading}
             onClick={() => run("roadmap")}
             type="button"
@@ -658,7 +656,10 @@ export function ResumeBuilder() {
 
   const extractPdfText = async (file) => {
     const arrayBuffer = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pdfjsLib = await import('pdfjs-dist').catch(() => null);
+      if (!pdfjsLib) { throw new Error('PDF support not available'); }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     let text = "";
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
@@ -738,7 +739,7 @@ export function ResumeBuilder() {
           />
           <div className="mt-4 flex gap-3">
             <button
-              className="rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+              className="rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
               disabled={state.loading || !resumeText.trim()}
               onClick={saveResume}
               type="button"
@@ -879,7 +880,7 @@ export function JobDetails() {
           value={coverLetter}
         />
         <button
-          className="mt-4 rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+          className="mt-4 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
           disabled={state.submitting}
           onClick={apply}
           type="button"
@@ -1069,7 +1070,7 @@ export function Certificates() {
               <h2 className="text-xl font-bold text-white">{item.course?.title}</h2>
               <p className="mt-2 text-sm text-slate-400">Progress: {item.progressPercent}%</p>
               <button
-                className="mt-4 rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+                className="mt-4 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
                 disabled={state.action === item.course?._id}
                 onClick={() => generateCertificate(item.course?._id)}
                 type="button"
@@ -1158,12 +1159,12 @@ function ReferralSection({ user }) {
   if (!user?.referralCode) return null;
 
   return (
-    <div className="mt-6 rounded-md border border-violet-500/20 bg-violet-500/6 p-4">
+    <div className="mt-6 rounded-md border border-indigo-500/20 bg-indigo-500/6 p-4">
       <p className="font-semibold text-white">Your referral link</p>
       <p className="mt-1 text-xs text-slate-400">
         Share this link — referred signups are tracked to your account.
         {user.referralCount > 0 && (
-          <span className="ml-2 font-semibold text-violet-300">
+          <span className="ml-2 font-semibold text-indigo-300">
             {user.referralCount} referred so far
           </span>
         )}
@@ -1289,7 +1290,7 @@ export function Profile() {
   if (state.loading) return <Panel title="Profile" message="Loading your profile..." />;
   if (!user) return <Panel title="Profile" message={state.error || "Profile unavailable"} error />;
 
-  const inputCls = "w-full rounded-md border border-white/10 bg-white/8 p-3 text-white outline-none placeholder:text-slate-600 focus:border-violet-500/40";
+  const inputCls = "w-full rounded-md border border-white/10 bg-white/8 p-3 text-white outline-none placeholder:text-slate-600 focus:border-indigo-500/40";
 
   return (
     <div className="space-y-6">
@@ -1335,7 +1336,7 @@ export function Profile() {
               <textarea className={`${inputCls} min-h-20`} onChange={set("portfolioText")} placeholder="https://..." value={form.portfolioText} />
             </div>
             <button
-              className="rounded-md bg-gradient-to-r from-violet-500 to-blue-500 px-4 py-3 font-semibold text-white disabled:opacity-60"
+              className="rounded-md bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-3 font-semibold text-white disabled:opacity-60"
               disabled={state.saving}
               onClick={saveProfile}
               type="button"
@@ -1525,7 +1526,7 @@ function OutputBox({ icon: Icon, text }) {
   if (!text) return null;
   return (
     <div className="mt-4 rounded-md border border-white/10 bg-white/6 p-4">
-      <Icon className="text-violet-300" size={18} />
+      <Icon className="text-indigo-300" size={18} />
       <div className="prose prose-invert mt-3 max-w-none text-slate-300">
         <ReactMarkdown>{text}</ReactMarkdown>
       </div>

@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Gift, Loader2 } from 'lucide-react';
-import { loginUser, registerUser } from '../store/slices/authSlice';
-import {api}  from '../services/api';
+import { login, register } from '../store/slices/authSlice';
+import api from '../services/api';
 
 /* ─── shared layout wrapper ─────────────────────────────────────────────── */
 function AuthLayout({ title, subtitle, children }) {
@@ -103,7 +103,7 @@ export function Register() {
     }
     try {
       await dispatch(
-        registerUser({
+        register({
           name: form.name.trim(),
           email: form.email.trim().toLowerCase(),
           password: form.password,
@@ -129,6 +129,7 @@ export function Register() {
             <option value="student">Student</option>
             <option value="trainer">Trainer</option>
             <option value="recruiter">Recruiter</option>
+            <option value= "admin">Admin</option>
           </select>
         </Field>
 
@@ -236,7 +237,7 @@ export function Login() {
     setError('');
     try {
       const result = await dispatch(
-        loginUser({ email: form.email.trim().toLowerCase(), password: form.password })
+        login({ email: form.email.trim().toLowerCase(), password: form.password })
       ).unwrap();
       navigate(result?.user?.role === 'admin' ? '/admin' : '/dashboard');
     } catch (err) {
