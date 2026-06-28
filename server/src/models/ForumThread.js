@@ -4,6 +4,7 @@ const replySchema = new mongoose.Schema({
   author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   body: { type: String, required: true, trim: true },
   votes: { type: Number, default: 0 },
+  voters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   accepted: { type: Boolean, default: false }
 }, { timestamps: true });
 

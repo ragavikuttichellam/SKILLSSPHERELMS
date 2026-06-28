@@ -4,9 +4,11 @@ import { app } from './app.js';
 import { connectDB } from './config/db.js';
 import { env } from './config/env.js';
 import { registerSocketHandlers } from './sockets/index.js';
+import { loadSettings } from './models/Settings.js';
 
 async function bootstrap() {
   await connectDB();
+  await loadSettings(); // ensure Settings singleton exists in DB
 
   const server = http.createServer(app);
 

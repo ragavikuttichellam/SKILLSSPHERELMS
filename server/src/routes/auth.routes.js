@@ -1,11 +1,15 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
 import { body, validationResult } from 'express-validator';
 import { User } from '../models/User.js';
 import { ROLES } from '../constants/roles.js';
 import { createAccessToken, createRefreshToken } from '../utils/tokens.js';
 import { env } from '../config/env.js';
+import { sendPasswordResetEmail } from '../services/email.service.js';
+
+const googleClient = env.GOOGLE_CLIENT_ID ? new OAuth2Client(env.GOOGLE_CLIENT_ID) : null;
 
 const router = Router();
 
@@ -99,13 +103,20 @@ router.post('/google',
     try {
       const errors = validationResult(req);
       if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
-      if (!env.GOOGLE_CLIENT_ID) return res.status(503).json({ message: 'Google login is not configured' });
+      if (!googleClient) return res.status(503).json({ message: 'Google login is not configured' });
 
-      const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(req.body.credential)}`);
-      if (!response.ok) return res.status(401).json({ message: 'Invalid Google credential' });
+      let ticket;
+      try {
+        ticket = await googleClient.verifyIdToken({
+          idToken: req.body.credential,
+          audience: env.GOOGLE_CLIENT_ID,
+        });
+      } catch {
+        return res.status(401).json({ message: 'Invalid Google credential' });
+      }
 
-      const profile = await response.json();
-      if (profile.aud !== env.GOOGLE_CLIENT_ID || !profile.email_verified) {
+      const profile = ticket.getPayload();
+      if (!profile || !profile.email_verified) {
         return res.status(401).json({ message: 'Google credential verification failed' });
       }
 
@@ -150,10 +161,14 @@ router.post('/forgot-password',
         await user.save();
       }
 
-      res.json({
-        message: 'If that email is registered, a reset link has been generated.',
-        resetToken: env.NODE_ENV === 'production' ? undefined : resetToken
-      });
+      if (user) {
+        await sendPasswordResetEmail(email, resetToken);
+      }
+
+      // Always respond with the same message — don't leak whether the address exists.
+      // In dev, also log the token since SMTP may not be configured.
+      const devHint = (env.NODE_ENV !== 'production') ? { resetToken } : {};
+      res.json({ message: 'If that email is registered, a password reset link has been sent.', ...devHint });
     } catch (error) {
       next(error);
     }

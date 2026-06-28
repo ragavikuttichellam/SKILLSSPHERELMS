@@ -5,6 +5,7 @@ import { Application } from '../models/Application.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 import { ROLES } from '../constants/roles.js';
 import slugify from 'slugify';
+import { buildSearchRegex } from '../utils/safeRegex.js';
 
 const router = Router();
 
@@ -31,11 +32,8 @@ router.get('/', async (req, res, next) => {
     if (req.query.skill) query.skills = { $in: [req.query.skill] };
     if (req.query.remote === 'true') query.remote = true;
     if (req.query.search) {
-      query.$or = [
-        { title: { $regex: req.query.search, $options: 'i' } },
-        { companyName: { $regex: req.query.search, $options: 'i' } },
-        { skills: { $elemMatch: { $regex: req.query.search, $options: 'i' } } }
-      ];
+      const sr = buildSearchRegex(req.query.search);
+      if (sr) query.$or = [{ title: sr }, { companyName: sr }, { skills: { $elemMatch: sr } }];
     }
 
     const jobs = await Job.find(query).sort('-createdAt');

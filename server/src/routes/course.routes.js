@@ -5,6 +5,7 @@ import { Course } from '../models/Course.js';
 import { Enrollment } from '../models/Enrollment.js';
 import { User } from '../models/User.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
+import { buildSearchRegex } from '../utils/safeRegex.js';
 import { ROLES } from '../constants/roles.js';
 
 const router = Router();
@@ -54,10 +55,8 @@ router.get('/', async (req, res, next) => {
     if (req.query.category) query.category = req.query.category;
     if (req.query.level) query.level = req.query.level;
     if (req.query.search) {
-      query.$or = [
-        { title: { $regex: req.query.search, $options: 'i' } },
-        { description: { $regex: req.query.search, $options: 'i' } }
-      ];
+      const sr = buildSearchRegex(req.query.search);
+      if (sr) query.$or = [{ title: sr }, { description: sr }];
     }
 
     const courses = await Course.find(query)

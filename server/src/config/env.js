@@ -30,5 +30,13 @@ export const env = {
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
-  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  // SMTP / email
+  SMTP_HOST:          process.env.SMTP_HOST,
+  SMTP_PORT:          process.env.SMTP_PORT || '587',
+  SMTP_SECURE:        process.env.SMTP_SECURE || 'false',
+  SMTP_USER:          process.env.SMTP_USER,
+  SMTP_PASS:          process.env.SMTP_PASS,
+  EMAIL_FROM_NAME:    process.env.EMAIL_FROM_NAME    || 'SkillSphere',
+  EMAIL_FROM_ADDRESS: process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER,
 };

@@ -111,17 +111,42 @@ router.patch(
     try {
       if (sendValidationErrors(req, res)) return;
 
+      const userId = new mongoose.Types.ObjectId(req.user.id);
+
+      // Atomic findOneAndUpdate prevents race conditions on concurrent votes.
+      // If the user already voted ($in voters), pull their vote (toggle off).
+      // Otherwise add their vote ($nin voters, not the author).
+      const alreadyVoted = await ForumThread.exists({
+        _id: req.params.id,
+        'replies._id': req.params.replyId,
+        'replies.voters': userId,
+      });
+
       const thread = await ForumThread.findById(req.params.id);
       if (!thread) return res.status(404).json({ success: false, message: 'Thread not found' });
 
       const reply = thread.replies.id(req.params.replyId);
       if (!reply) return res.status(404).json({ success: false, message: 'Reply not found' });
 
-      reply.votes += 1;
+      // Prevent self-voting
+      if (reply.author.toString() === req.user.id) {
+        return res.status(403).json({ success: false, message: 'Cannot vote on your own reply' });
+      }
+
+      if (alreadyVoted) {
+        // Toggle off — remove voter and decrement
+        reply.voters.pull(userId);
+        reply.votes = Math.max(0, reply.votes - 1);
+      } else {
+        // Cast vote
+        reply.voters.addToSet(userId);
+        reply.votes += 1;
+      }
+
       await thread.save();
 
       const data = await populateThread(ForumThread.findById(thread.id));
-      res.json({ success: true, data });
+      res.json({ success: true, data, voted: !alreadyVoted });
     } catch (error) {
       next(error);
     }

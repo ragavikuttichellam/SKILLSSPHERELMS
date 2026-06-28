@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { body, validationResult } from 'express-validator';
 import { User } from '../models/User.js';
 import { Course } from '../models/Course.js';
 import { Job } from '../models/Job.js';
@@ -8,6 +9,7 @@ import { Application } from '../models/Application.js';
 import { Notification } from '../models/Notification.js';
 import { Certificate } from '../models/Certificate.js';
 import { Subscription } from '../models/Subscription.js';
+import { Settings } from '../models/Settings.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 import { ROLES } from '../constants/roles.js';
 
@@ -238,24 +240,46 @@ router.get('/billing', async (req, res, next) => {
   }
 });
 
-// Settings stub — replace with DB-backed Settings model before going live.
-let _settings = {
-  platformName: 'SkillSphere',
-  supportEmail: 'support@skillsphere.local',
-  moderationMode: 'manual',
-  registrationsEnabled: true
-};
+const settingsValidation = [
+  body('platformName').optional().trim().isLength({ min: 1, max: 100 }),
+  body('supportEmail').optional().isEmail().normalizeEmail(),
+  body('moderationMode').optional().isIn(['manual', 'auto']),
+  body('registrationsEnabled').optional().isBoolean(),
+];
 
-router.get('/settings', (_req, res) => {
-  res.json(_settings);
+router.get('/settings', async (_req, res, next) => {
+  try {
+    const settings = await Settings.findOneAndUpdate(
+      { key: 'platform' },
+      { $setOnInsert: { key: 'platform' } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+    res.json(settings);
+  } catch (error) {
+    next(error);
+  }
 });
 
-router.patch('/settings', (req, res) => {
-  const allowed = ['platformName', 'supportEmail', 'moderationMode', 'registrationsEnabled'];
-  allowed.forEach((field) => {
-    if (req.body[field] !== undefined) _settings[field] = req.body[field];
-  });
-  res.json(_settings);
+router.patch('/settings', settingsValidation, async (req, res, next) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(422).json({ errors: errors.array() });
+
+    const allowed = ['platformName', 'supportEmail', 'moderationMode', 'registrationsEnabled'];
+    const updates = {};
+    allowed.forEach((field) => {
+      if (req.body[field] !== undefined) updates[field] = req.body[field];
+    });
+
+    const settings = await Settings.findOneAndUpdate(
+      { key: 'platform' },
+      { $set: updates },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+    res.json(settings);
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.get('/notifications', async (req, res, next) => {
