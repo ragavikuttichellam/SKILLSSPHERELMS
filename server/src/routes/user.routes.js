@@ -205,11 +205,13 @@ export default router;
 
 function sanitizeUser(user) {
   return {
-    id: user.id,
+    id: user.id || user._id,
+    _id: user._id || user.id,
     name: user.name,
     email: user.email,
     role: user.role,
     avatarUrl: user.avatarUrl,
+    bio: user.bio,
     company: user.company,
     skills: user.skills,
     education: user.education,
@@ -218,7 +220,15 @@ function sanitizeUser(user) {
     portfolioLinks: user.portfolioLinks,
     settings: user.settings,
     resume: user.resume,
-    enrolledCourses: user.enrolledCourses,  // needed by Dashboard
-    savedJobs: user.savedJobs               // needed by Jobs view
+    enrolledCourses: user.enrolledCourses,
+    savedJobs: user.savedJobs,
+    // Gamification — needed by Dashboard & Badges
+    xp: user.xp ?? 0,
+    level: user.level ?? 1,
+    streak: user.streak ?? 0,
+    badges: user.badges ?? [],
+    // Referral — needed by Referrals page
+    referralCode: user.referralCode,
+    referralCount: user.referralCount ?? 0,
   };
 }

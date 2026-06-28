@@ -9,7 +9,7 @@ const SORTS      = ['Recent', 'Top voted', 'Unanswered'];
 
 const CATEGORY_STYLE = {
   'Q&A':           'bg-blue-500/15 text-blue-300',
-  'Showcase':      'bg-violet-500/15 text-violet-300',
+  'Showcase':      'bg-indigo-500/15 text-indigo-300',
   'Announcements': 'bg-amber-500/15 text-amber-300',
   'Help':          'bg-red-500/15 text-red-300',
   'General':       'bg-slate-500/15 text-slate-300',
@@ -70,7 +70,7 @@ export default function Forum() {
         </div>
         <button
           onClick={() => setShowNew(true)}
-          className="flex shrink-0 items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 transition"
+          className="flex shrink-0 items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition"
         >
           <Plus size={16} /> New thread
         </button>
@@ -89,7 +89,7 @@ export default function Forum() {
         <div className="relative flex-1 min-w-48">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
-            className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50"
+            className="w-full rounded-xl border border-white/10 bg-[#18181b] py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
             placeholder="Search threads..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -120,7 +120,7 @@ export default function Forum() {
             <button
               key={t._id}
               onClick={() => navigate(`/forum/${t._id}`)}
-              className="w-full rounded-xl border border-white/8 bg-[#18181b] p-5 text-left hover:border-violet-500/30 transition"
+              className="w-full rounded-xl border border-white/8 bg-[#18181b] p-5 text-left hover:border-indigo-500/30 transition"
             >
               <div className="flex items-start gap-4">
                 {/* Vote count */}
@@ -156,7 +156,7 @@ export default function Forum() {
                     <span>{t.author?.name || 'Unknown'}</span>
                     {t.author?.role && (
                       <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                        t.author.role === 'trainer' ? 'bg-violet-500/20 text-violet-300' : 'bg-slate-700 text-slate-400'
+                        t.author.role === 'trainer' ? 'bg-indigo-500/20 text-indigo-300' : 'bg-slate-700 text-slate-400'
                       }`}>
                         {t.author.role}
                       </span>
@@ -234,7 +234,7 @@ export function ForumThread() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <Link to="/forum" className="text-sm text-violet-400 hover:underline">← Back to discussions</Link>
+      <Link to="/forum" className="text-sm text-indigo-400 hover:underline">← Back to discussions</Link>
 
       {/* Thread */}
       <div className="rounded-xl border border-white/8 bg-[#18181b] p-6">
@@ -280,7 +280,7 @@ export function ForumThread() {
                 >
                   <ThumbsUp size={12} /> {r.votes || 0}
                 </button>
-                {user && thread.author?._id === user.id && !r.accepted && (
+                {user && (thread.author?._id === user?.id || thread.author?._id === user?._id) && !r.accepted && (
                   <button
                     onClick={() => accept(r._id)}
                     className="flex items-center gap-1 rounded-md border border-emerald-500/30 px-2 py-1 text-emerald-400 hover:bg-emerald-500/10 transition"
@@ -299,7 +299,7 @@ export function ForumThread() {
         <div className="rounded-xl border border-white/8 bg-[#18181b] p-5">
           <h3 className="mb-3 font-semibold text-white">Post a reply</h3>
           <textarea
-            className="w-full resize-none rounded-lg border border-white/10 bg-white/4 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-500/50 min-h-28"
+            className="w-full resize-none rounded-lg border border-white/10 bg-white/4 p-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-500/50 min-h-28"
             placeholder="Share your answer or thoughts..."
             value={reply}
             onChange={(e) => setReply(e.target.value)}
@@ -307,7 +307,7 @@ export function ForumThread() {
           <button
             onClick={submitReply}
             disabled={submitting || !reply.trim()}
-            className="mt-3 rounded-lg bg-violet-600 px-5 py-2 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50 transition"
+            className="mt-3 rounded-lg bg-indigo-500 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50 transition"
           >
             {submitting ? 'Posting...' : 'Post reply'}
           </button>
@@ -357,7 +357,7 @@ function NewThreadModal({ onClose, onCreated }) {
           <div>
             <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Title</label>
             <input
-              className="w-full rounded-lg border border-white/10 bg-[#0d0d0f] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500/50"
+              className="w-full rounded-lg border border-white/10 bg-[#0d0d0f] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500/50"
               placeholder="What's your question or topic?"
               required value={form.title} onChange={set('title')}
             />
@@ -365,7 +365,7 @@ function NewThreadModal({ onClose, onCreated }) {
           <div>
             <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Body</label>
             <textarea
-              className="w-full min-h-32 resize-none rounded-lg border border-white/10 bg-[#0d0d0f] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500/50"
+              className="w-full min-h-32 resize-none rounded-lg border border-white/10 bg-[#0d0d0f] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500/50"
               placeholder="Describe your question or share your work..."
               required value={form.body} onChange={set('body')}
             />
@@ -373,14 +373,14 @@ function NewThreadModal({ onClose, onCreated }) {
           <div>
             <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Tags (comma-separated)</label>
             <input
-              className="w-full rounded-lg border border-white/10 bg-[#0d0d0f] px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500/50"
+              className="w-full rounded-lg border border-white/10 bg-[#0d0d0f] px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500/50"
               placeholder="react, typescript, hooks"
               value={form.tags} onChange={set('tags')}
             />
           </div>
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-white/10 py-2.5 text-sm text-slate-300 hover:bg-white/6 transition">Cancel</button>
-            <button type="submit" disabled={loading} className="flex-1 rounded-lg bg-violet-600 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50 transition">
+            <button type="submit" disabled={loading} className="flex-1 rounded-lg bg-indigo-500 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 disabled:opacity-50 transition">
               {loading ? 'Posting...' : 'Post thread'}
             </button>
           </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { MessageCircle, Send, Paperclip } from 'lucide-react';
+import { MessageCircle, Send } from 'lucide-react';
 import { api } from '../services/api';
 import { io } from 'socket.io-client';
 
@@ -45,18 +45,18 @@ export default function Chat() {
     });
     socketRef.current = socket;
 
-    socket.on('online_users', (users) => setOnlineUsers(users || []));
-    socket.on('user_online',  (uid)   => setOnlineUsers((prev) => [...new Set([...prev, uid])]));
-    socket.on('user_offline', (uid)   => setOnlineUsers((prev) => prev.filter((id) => id !== uid)));
+    // server sends presence:online per-user, no bulk list
+    socket.on('presence:online', ({ userId }) => setOnlineUsers((prev) => [...new Set([...prev, userId])]));
+    socket.on('presence:offline', ({ userId }) => setOnlineUsers((prev) => prev.filter((id) => id !== userId)));
 
-    socket.on('new_message', (msg) => {
+    socket.on('chat:message', (msg) => {
       setMessages((prev) => [...prev, msg]);
     });
 
-    socket.on('typing', ({ userId }) => {
-      if (userId !== user?.id) setTyping(true);
+    socket.on('typing:start', ({ userId }) => {
+      if (userId !== (user?._id || user?.id)) setTyping(true); setTimeout(() => setTyping(false), 3000);
     });
-    socket.on('stop_typing', () => setTyping(false));
+    // auto-clear typing after timeout
 
     return () => { socket.disconnect(); };
   }, [user?.id]);
@@ -68,10 +68,10 @@ export default function Chat() {
     api.get(`/chat/conversations/${activeConv._id}/messages`).then(({ data }) => {
       if (!cancelled) setMessages(data?.data || data || []);
     }).catch(() => { if (!cancelled) setMessages([]); });
-    socketRef.current?.emit('join_conversation', activeConv._id);
+    socketRef.current?.emit('chat:join', `chat:${[user?.id, otherUser(activeConv)?._id].sort().join(':')}`);
     return () => {
       cancelled = true;
-      socketRef.current?.emit('leave_conversation', activeConv._id);
+      // no leave event on server
     };
   }, [activeConv?._id]);
 
@@ -88,16 +88,16 @@ export default function Chat() {
       const { data } = await api.post(`/chat/conversations/${activeConv._id}/messages`, { content: text });
       const message = data?.data || data;
       setMessages((prev) => [...prev, message]);
-      socketRef.current?.emit('send_message', { conversationId: activeConv._id, message });
+      // message sent via API, server broadcasts via socket
     } catch { /* silent */ }
     finally { setSending(false); }
   };
 
   const handleTyping = () => {
-    socketRef.current?.emit('typing', { conversationId: activeConv?._id });
+    socketRef.current?.emit('typing:start', { roomId: activeConv?._id });
     clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
-      socketRef.current?.emit('stop_typing', { conversationId: activeConv?._id });
+      // no stop_typing on server
     }, 1500);
   };
 
@@ -189,7 +189,7 @@ export default function Chat() {
               </div>
             )}
             {messages.map((msg, i) => {
-              const isMe = msg.sender === user?.id || msg.sender?._id === user?.id;
+              const isMe = msg.sender === (user?._id || user?.id) || msg.sender?._id === (user?._id || user?.id);
               return (
                 <div key={i} className={`flex gap-2 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
                   {!isMe && (
@@ -223,9 +223,7 @@ export default function Chat() {
 
           {/* Input */}
           <div className="border-t border-white/8 flex items-center gap-3 px-4 py-3">
-            <button className="text-slate-500 hover:text-slate-300 transition">
-              <Paperclip size={18} />
-            </button>
+
             <input
               className="flex-1 rounded-xl border border-white/10 bg-[#18181b] px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-500/50"
               placeholder="Type a message..."

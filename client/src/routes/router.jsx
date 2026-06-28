@@ -15,6 +15,7 @@ import AiAssistant from '../views/AiAssistant';
 import Chat from '../views/Chat';
 import Forum, { ForumThread } from '../views/Forum';
 import Billing from '../views/Billing';
+import Referrals from '../views/Referrals';
 import {
   Applications,
   Certificates,
@@ -68,7 +69,7 @@ const studentRoutes = [
   { path: 'certificates', element: <Certificates /> },
   { path: 'resume', element: <ResumeBuilder /> },
   { path: 'profile', element: <Profile /> },
-  { path: 'refer', element: <Profile /> },
+  { path: 'refer', element: <Referrals /> },
   { path: 'billing', element: <Billing /> }
 ];
 

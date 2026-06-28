@@ -92,11 +92,11 @@ export default function Dashboard() {
     [learning]
   );
 
-  const xp = user?.xp ?? 1260;
-  const level = user?.level ?? Math.max(1, Math.floor(xp / 500) + 1);
-  const xpToNext = user?.xpToNext ?? 500;
-  const streak = user?.streak ?? 7;
-  const badgeCount = user?.badgeCount ?? certificates.length + 3;
+  const xp = user?.xp ?? 0;
+  const level = user?.level ?? 1;
+  const xpToNext = user?.xpToNext ?? (level * 200);
+  const streak = user?.streak ?? 0;
+  const badgeCount = user?.badges?.length ?? 0;
   const xpProgress = Math.min(100, Math.round(((xp % xpToNext) / xpToNext) * 100));
 
   const metrics = [

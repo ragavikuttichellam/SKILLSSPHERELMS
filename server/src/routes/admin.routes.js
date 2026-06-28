@@ -140,7 +140,7 @@ router.get('/courses', async (req, res, next) => {
 
 router.patch('/courses/:id', async (req, res, next) => {
   try {
-    const ALLOWED_COURSE_FIELDS = ['title', 'description', 'price', 'status', 'category', 'level', 'published', 'thumbnail'];
+    const ALLOWED_COURSE_FIELDS = ['title', 'description', 'price', 'status', 'category', 'level', 'published', 'thumbnailUrl'];
     const updates = {};
     ALLOWED_COURSE_FIELDS.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];

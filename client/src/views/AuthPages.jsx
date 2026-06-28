@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Gift, Loader2 } from 'lucide-react';
 import { login, register } from '../store/slices/authSlice';
-import api from '../services/api';
+import { api } from '../services/api';
 
 /* ─── shared layout wrapper ─────────────────────────────────────────────── */
 function AuthLayout({ title, subtitle, children }) {
@@ -129,7 +129,6 @@ export function Register() {
             <option value="student">Student</option>
             <option value="trainer">Trainer</option>
             <option value="recruiter">Recruiter</option>
-            <option value= "admin">Admin</option>
           </select>
         </Field>
 
@@ -239,7 +238,7 @@ export function Login() {
       const result = await dispatch(
         login({ email: form.email.trim().toLowerCase(), password: form.password })
       ).unwrap();
-      navigate(result?.user?.role === 'admin' ? '/admin' : '/dashboard');
+      navigate(result?.role === 'admin' ? '/admin' : '/dashboard');
     } catch (err) {
       setError(err?.message || 'Invalid email or password.');
     }
@@ -349,7 +348,7 @@ export function ForgotPassword() {
           </div>
         )}
         {state.token && (
-          <div className="rounded-md border border-violet-500/20 bg-violet-500/10 p-3 font-mono text-xs text-violet-200 break-all">
+          <div className="rounded-md border border-indigo-500/20 bg-indigo-500/10 p-3 font-mono text-xs text-indigo-200 break-all">
             Dev reset token: {state.token}
           </div>
         )}

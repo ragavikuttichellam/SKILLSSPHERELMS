@@ -88,7 +88,7 @@ router.get('/:slug', async (req, res, next) => {
 // ── Admin: Create course ──────────────────────────────────────────────────────
 router.post('/', authenticate, authorize(ROLES.ADMIN, ROLES.TRAINER), async (req, res, next) => {
   try {
-    const { title, description, price, category, level, thumbnail, lessons } = req.body;
+    const { title, description, price, category, level, thumbnail, thumbnailUrl, lessons } = req.body;
     if (!title?.trim()) return res.status(400).json({ message: 'Title is required' });
 
     // Build slug from title
@@ -103,7 +103,7 @@ router.post('/', authenticate, authorize(ROLES.ADMIN, ROLES.TRAINER), async (req
       price: Number(price) || 0,
       category: category || 'Web Development',
       level: level || 'beginner',
-      thumbnail: thumbnail?.trim() || '',
+      thumbnailUrl: (thumbnailUrl || thumbnail)?.trim() || '',
       trainer: req.user._id,
       lessons: lessons || [],
       published: false,

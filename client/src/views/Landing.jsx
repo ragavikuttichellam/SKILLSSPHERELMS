@@ -119,67 +119,56 @@ export default function Landing() {
               </div>
             </motion.div>
 
-            {/* Right — sign-up card, reference style */}
+            {/* Right — platform stats & social proof */}
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.15, ease: 'easeOut' }}
-              className="w-full"
+              className="w-full space-y-4"
             >
-              <div className="rounded-xl border border-white/10 bg-[#0d0e1a] p-8 shadow-2xl">
-                <h2 className="text-2xl font-bold text-white">Create your account</h2>
-                <p className="mt-1 text-sm text-slate-400">Join 12,000+ learners building real-world skills</p>
-
-                <div className="mt-6 space-y-4">
-                  {/* Role preview */}
-                  <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-                      I am a
-                    </label>
-                    <div className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-slate-400 select-none">
-                      Student
-                    </div>
+              {/* Stats grid */}
+              <div className="grid grid-cols-2 gap-4">
+                {[
+                  { value: '12,000+', label: 'Active learners' },
+                  { value: '380+',    label: 'Courses available' },
+                  { value: '94%',     label: 'Placement rate' },
+                  { value: '4.8 ★',   label: 'Average rating' },
+                ].map(({ value, label }) => (
+                  <div key={label} className="rounded-xl border border-white/10 bg-[#0d0e1a] p-5">
+                    <p className="text-3xl font-black text-white">{value}</p>
+                    <p className="mt-1 text-xs text-slate-400">{label}</p>
                   </div>
-
-                  {/* Static preview fields */}
-                  {['Full name', 'Email', 'Password'].map((lbl) => (
-                    <div key={lbl}>
-                      <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-                        {lbl}
-                      </label>
-                      <div className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-slate-600 select-none">
-                        &nbsp;
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Referral */}
-                  <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-                      <span className="text-indigo-400 text-xs">🎁</span>
-                      Referral code
-                      <span className="normal-case text-slate-600">(optional)</span>
-                    </label>
-                    <div className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-slate-600 select-none">
-                      e.g. AB12CD34
-                    </div>
-                  </div>
-
-                  <Link
-                    to="/register"
-                    className="mt-2 block w-full rounded-md bg-indigo-500 py-3 text-center text-sm font-bold text-white transition hover:bg-indigo-400"
-                  >
-                    Create account
-                  </Link>
-
-                  <p className="text-center text-sm text-slate-500">
-                    Already have an account?{' '}
-                    <Link to="/login" className="text-indigo-400 hover:text-indigo-300 font-medium">
-                      Log in
-                    </Link>
-                  </p>
-                </div>
+                ))}
               </div>
+
+              {/* Feature highlights */}
+              <div className="rounded-xl border border-white/10 bg-[#0d0e1a] p-6 space-y-4">
+                <p className="text-xs font-semibold uppercase tracking-widest text-indigo-400">What you get</p>
+                {[
+                  { emoji: '🎓', text: 'Premium video courses with certificates' },
+                  { emoji: '🤖', text: 'AI career coach, resume analyzer & mock interviews' },
+                  { emoji: '💻', text: 'Live coding arena with LeetCode-style challenges' },
+                  { emoji: '💼', text: 'Job board with direct application tracking' },
+                  { emoji: '🏆', text: 'XP, badges, streaks & leaderboard' },
+                ].map(({ emoji, text }) => (
+                  <div key={text} className="flex items-center gap-3 text-sm text-slate-300">
+                    <span className="text-lg">{emoji}</span>
+                    <span>{text}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* CTA */}
+              <Link
+                to="/register"
+                className="block w-full rounded-xl bg-indigo-500 py-4 text-center text-sm font-bold text-white transition hover:bg-indigo-400"
+              >
+                Join free — get started today →
+              </Link>
+              <p className="text-center text-xs text-slate-500">
+                Already have an account?{' '}
+                <Link to="/login" className="text-indigo-400 hover:text-indigo-300">Log in</Link>
+              </p>
             </motion.div>
           </div>
         </section>

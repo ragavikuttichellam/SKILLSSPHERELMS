@@ -51,7 +51,7 @@ function NavItems({ user, collapsed = false, onNavigate }) {
         className={({ isActive }) =>
           `group flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition ${
             isActive
-              ? 'bg-violet-500/18 text-white shadow-[inset_0_0_0_1px_rgba(168,85,247,0.28)]'
+              ? 'bg-indigo-500/15 text-white'
               : 'text-slate-400 hover:bg-white/7 hover:text-white'
           } ${collapsed ? 'justify-center' : ''}`
         }
@@ -100,7 +100,7 @@ export default function PageShell() {
           </button>
 
           <Link to="/dashboard" className="flex shrink-0 items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500 text-sm font-black text-white shadow-lg shadow-violet-500/25">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-indigo-500 text-sm font-black text-white">
               S
             </span>
             <span className="hidden text-sm font-black tracking-wide sm:block">SkillSphere</span>
@@ -116,13 +116,13 @@ export default function PageShell() {
           <div className="ml-auto flex items-center gap-2">
             <Link
               to="/ai"
-              className="hidden rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-sm font-semibold text-violet-100 transition hover:bg-violet-500/18 sm:inline-flex"
+              className="hidden rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-3 py-2 text-sm font-semibold text-indigo-100 transition hover:bg-indigo-500/15 sm:inline-flex"
             >
               AI Studio
             </Link>
             <button className="relative rounded-lg border border-white/10 p-2 text-slate-400 transition hover:bg-white/8 hover:text-white" type="button">
               <Bell size={18} />
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-fuchsia-400" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-400" />
             </button>
 
             <div className="relative" ref={profileRef}>
@@ -131,7 +131,7 @@ export default function PageShell() {
                 className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] p-1 pr-2 transition hover:bg-white/8"
                 type="button"
               >
-                <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-sm font-black">
+                <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-indigo-500 text-sm font-black">
                   {user?.avatarUrl ? <img src={user.avatarUrl} className="h-full w-full object-cover" alt={user.name} /> : initial}
                 </span>
                 <span className="hidden max-w-28 truncate text-sm font-semibold sm:block">{user?.name || 'Learner'}</span>
@@ -143,7 +143,7 @@ export default function PageShell() {
                   <div className="border-b border-white/10 p-4">
                     <p className="font-bold text-white">{user?.name || 'SkillSphere User'}</p>
                     <p className="mt-1 truncate text-xs text-slate-400">{user?.email}</p>
-                    <span className="mt-3 inline-flex rounded-full bg-violet-500/14 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-200">
+                    <span className="mt-3 inline-flex rounded-full bg-indigo-500/14 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-200">
                       {user?.role || 'student'}
                     </span>
                   </div>
@@ -177,10 +177,10 @@ export default function PageShell() {
             <NavItems user={user} collapsed={collapsed} />
           </div>
           {!collapsed && (
-            <div className="absolute bottom-4 left-3 right-3 rounded-xl border border-violet-400/20 bg-violet-500/10 p-4">
+            <div className="absolute bottom-4 left-3 right-3 rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-4">
               <p className="text-sm font-bold text-white">Pro momentum</p>
               <p className="mt-1 text-xs leading-5 text-slate-400">Keep your streak alive and unlock the next certificate.</p>
-              <Link to="/courses" className="mt-3 inline-flex text-xs font-bold text-violet-200 hover:text-white">
+              <Link to="/courses" className="mt-3 inline-flex text-xs font-bold text-indigo-200 hover:text-white">
                 Continue learning
               </Link>
             </div>
