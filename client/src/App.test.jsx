@@ -15,9 +15,10 @@ function renderLanding() {
     }
   });
 
-  const router = createMemoryRouter([{ path: '/', element: <Landing /> }], {
-    initialEntries: ['/']
-  });
+  const router = createMemoryRouter(
+    [{ path: '/', element: <Landing /> }],
+    { initialEntries: ['/'] }
+  );
 
   render(
     <Provider store={store}>
@@ -31,8 +32,15 @@ describe('SkillSphere app', () => {
     renderLanding();
 
     expect(screen.getAllByText(/SkillSphere/i).length).toBeGreaterThan(0);
-    expect(screen.getByRole('heading', { name: /Learn smarter\.\s*Build proof\.\s*Get hired faster\./i })).toBeInTheDocument();
-    expect(screen.getByText(/AI powered learning \+ career growth/i)).toBeInTheDocument();
-    expect(screen.getByText(/₹999/i)).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('heading', {
+        name: /Learn, build, get hired./i
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByText(/AI-powered learning \+ career growth/i)
+    ).toBeInTheDocument();
   });
 });

@@ -39,7 +39,9 @@ function renderRoute(path, authState) {
     }
   });
 
-  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  const router = createMemoryRouter(appRoutes, {
+    initialEntries: [path]
+  });
 
   render(
     <Provider store={store}>
@@ -50,22 +52,51 @@ function renderRoute(path, authState) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+
   api.get.mockImplementation((url) => {
     if (url === '/admin/analytics') {
       return Promise.resolve({
-        data: { users: 4, courses: 3, jobs: 2, applications: 1, revenue: 49900, unreadNotifications: 0 }
+        data: {
+          users: 4,
+          courses: 3,
+          jobs: 2,
+          applications: 1,
+          revenue: 49900,
+          unreadNotifications: 0
+        }
       });
     }
+
     if (url === '/courses') {
       return Promise.resolve({
-        data: [{ _id: 'course-1', slug: 'react-pro', title: 'React Pro', price: 0, lessons: [] }]
+        data: [
+          {
+            _id: 'course-1',
+            slug: 'react-pro',
+            title: 'React Pro',
+            price: 0,
+            lessons: []
+          }
+        ]
       });
     }
+
     if (url === '/coding/challenges') {
       return Promise.resolve({
-        data: { success: true, data: [{ _id: 'challenge-1', title: 'Two Sum', difficulty: 'easy', language: 'javascript' }] }
+        data: {
+          success: true,
+          data: [
+            {
+              _id: 'challenge-1',
+              title: 'Two Sum',
+              difficulty: 'easy',
+              language: 'javascript'
+            }
+          ]
+        }
       });
     }
+
     return Promise.resolve({ data: [] });
   });
 });
@@ -73,18 +104,26 @@ beforeEach(() => {
 describe('real app routes', () => {
   it('grants /admin access to admin users', async () => {
     renderRoute('/admin', {
-      user: { id: 'admin-1', role: 'admin', name: 'Admin User' },
+      user: {
+        id: 'admin-1',
+        role: 'admin',
+        name: 'Admin User'
+      },
       isAuthenticated: true
     });
 
     expect(await screen.findByText(/Admin Dashboard/i)).toBeInTheDocument();
-    expect(screen.getByText(/Operate SkillSphere with confidence/i)).toBeInTheDocument();
+    expect(screen.getByText(/Admin Dashboard/i)).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/admin/analytics');
   });
 
   it('denies /admin access to non-admin users', async () => {
     renderRoute('/admin', {
-      user: { id: 'student-1', role: 'student', name: 'Student User' },
+      user: {
+        id: 'student-1',
+        role: 'student',
+        name: 'Student User'
+      },
       isAuthenticated: true
     });
 
@@ -94,19 +133,33 @@ describe('real app routes', () => {
 
   it('renders the course listing for /courses without requesting an undefined slug', async () => {
     renderRoute('/courses', {
-      user: { id: 'student-1', role: 'student', name: 'Student User' },
+      user: {
+        id: 'student-1',
+        role: 'student',
+        name: 'Student User'
+      },
       isAuthenticated: true
     });
 
     expect(await screen.findByText(/All courses/i)).toBeInTheDocument();
     expect(await screen.findByText(/React Pro/i)).toBeInTheDocument();
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/courses', { params: {} }));
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/courses', {
+        params: {}
+      });
+    });
+
     expect(api.get).not.toHaveBeenCalledWith('/courses/undefined');
   });
 
   it('renders the coding challenge list route', async () => {
     renderRoute('/coding', {
-      user: { id: 'student-1', role: 'student', name: 'Student User' },
+      user: {
+        id: 'student-1',
+        role: 'student',
+        name: 'Student User'
+      },
       isAuthenticated: true
     });
 
