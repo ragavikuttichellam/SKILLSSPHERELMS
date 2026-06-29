@@ -1,119 +1,101 @@
-
+// client/src/routes/router.jsx
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
-import PageShell from '../components/PageShell';
-import { Register, Login, ForgotPassword  } from '../views/AuthPages';
-import Landing from '../views/Landing';
-import Dashboard from '../views/Dashboard';
-import Courses from '../views/Courses';
-import { CodingList, CodingEditor } from '../views/Coding';
-import Jobs from '../views/Jobs';
-import Badges from '../views/Badges';
-import Admin from '../views/Admin';
-import AiAssistant from '../views/AiAssistant';
-import Chat from '../views/Chat';
-import Forum, { ForumThread } from '../views/Forum';
-import Billing from '../views/Billing';
-import Referrals from '../views/Referrals';
-import {
-  Applications,
-  Certificates,
-  CourseDetails,
-  JobDetails,
-  Profile,
-  ResumeBuilder,
-  VideoLearning
-} from '../views/FeaturePages';
+// Layouts
+import AppLayout from '../components/layout/AppLayout';
 
-function RoleRedirect() {
-  const { user, isAuthenticated, isInitializing, isInitialized } = useSelector((state) => state.auth);
-  if (isInitializing || !isInitialized) return null;
+
+// Pages
+import Landing from '../pages/landing/Landing';
+import { Login, Register, ForgotPassword } from '../pages/auth/AuthPages';
+import StudentDashboard from '../pages/dashboard/StudentDashboard';
+import AdminDashboard from '../pages/admin/AdminDashboard';
+import InstructorDashboard from '../pages/dashboard/InstructorDashboard';
+import CourseList from '../pages/courses/CourseList';
+import CourseDetail from '../pages/courses/CourseDetail';
+import VideoLearning from '../pages/courses/VideoLearning';
+import CodingArena from '../pages/coding/CodingArena';
+import CodingProblem from '../pages/coding/CodingProblem';
+import AIAssistant from '../pages/ai/AIAssistant';
+import JobPortal from '../pages/jobs/JobPortal';
+import JobDetail from '../pages/jobs/JobDetail';
+import Forum from '../pages/forum/Forum';
+import ForumThread from '../pages/forum/ForumThread';
+import Chat from '../pages/chat/Chat';
+import ResumeBuilder from '../pages/resume/ResumeBuilder';
+import MockInterview from '../pages/interview/MockInterview';
+import Profile from '../pages/profile/Profile';
+import Referral from '../pages/referral/Referral'
+import Badges from '../pages/badges/Badges';
+import Certificates from '../pages/profile/Certificates';
+import NotFound from '../pages/NotFound';
+
+// Guards
+function ProtectedRoute({ children, roles }) {
+  const { isAuthenticated, user, isInitializing } = useSelector(s => s.auth);
+  if (isInitializing) return <div className="flex h-screen items-center justify-center bg-[#06070f]"><div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" /></div>;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <Navigate to={user?.role === 'admin' ? '/admin' : '/dashboard'} replace />;
-}
-
-function ProtectedRoute({ children, adminOnly = false }) {
-  const { user, isAuthenticated, isInitializing, isInitialized } = useSelector((state) => state.auth);
-
-  if (isInitializing || !isInitialized) {
-    return (
-      <div className="min-h-screen bg-[#0d0d0f] p-10 text-slate-300" role="status" aria-live="polite">
-        Verifying your session...
-      </div>
-    );
-  }
-
-  if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
-  if (adminOnly && user.role !== 'admin') {
-    return <div className="min-h-screen bg-[#0d0d0f] p-10 text-2xl font-bold text-white">Access denied.</div>;
-  }
+  if (roles && !roles.includes(user?.role)) return <Navigate to="/dashboard" replace />;
   return children;
 }
 
-const studentRoutes = [
-  { path: 'dashboard', element: <Dashboard /> },
-  { path: 'courses', element: <Courses /> },
-  { path: 'courses/:slug', element: <CourseDetails /> },
-  { path: 'learn/:courseId/:lessonId', element: <VideoLearning /> },
-  { path: 'coding', element: <CodingList /> },
-  { path: 'coding/:id', element: <CodingEditor /> },
-  { path: 'jobs', element: <Jobs /> },
-  { path: 'jobs/:slug', element: <JobDetails /> },
-  { path: 'forum', element: <Forum /> },
-  { path: 'forum/:id', element: <ForumThread /> },
-  { path: 'ai', element: <AiAssistant /> },
-  { path: 'chat', element: <Chat /> },
-  { path: 'badges', element: <Badges /> },
-  { path: 'applications', element: <Applications /> },
-  { path: 'certificates', element: <Certificates /> },
-  { path: 'resume', element: <ResumeBuilder /> },
-  { path: 'profile', element: <Profile /> },
-  { path: 'refer', element: <Referrals /> },
-  { path: 'billing', element: <Billing /> }
-];
+function GuestRoute({ children }) {
+  const { isAuthenticated, isInitializing } = useSelector(s => s.auth);
+  if (isInitializing) return null;
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  return children;
+}
 
-const adminRoutes = [
-  { index: true, element: <Admin module="dashboard" /> },
-  { path: 'users', element: <Admin module="users" /> },
-  { path: 'courses', element: <Admin module="courses" /> },
-  { path: 'jobs', element: <Admin module="jobs" /> },
-  { path: 'applications', element: <Admin module="applications" /> },
-  { path: 'certificates', element: <Admin module="certificates" /> },
-  { path: 'billing', element: <Admin module="billing" /> },
-  { path: 'analytics', element: <Admin module="analytics" /> },
-  { path: 'settings', element: <Admin module="settings" /> }
-];
-export const appRoutes = [
+export const router = createBrowserRouter([
+  // Public
   { path: '/', element: <Landing /> },
-  { path: '/register', element: <Register /> },
-  { path: '/login', element:  <Login /> },
-  { path: '/forgot-password', element: <ForgotPassword /> },
-  { path: '/home', element: <RoleRedirect /> },
-   
   {
-    path: '/',
-    element: (
-      <ProtectedRoute>
-        <PageShell />
-      </ProtectedRoute>
-    ),
-    children: studentRoutes
+    element: <AuthLayout />,
+    children: [
+      { path: '/login', element: <GuestRoute><Login /></GuestRoute> },
+      { path: '/register', element: <GuestRoute><Register /></GuestRoute> },
+      { path: '/forgot-password', element: <ForgotPassword /> },
+    ]
   },
+
+  // Protected — App shell
+  {
+    element: <ProtectedRoute><AppLayout /></ProtectedRoute>,
+    children: [
+      { path: '/dashboard', element: <StudentDashboard /> },
+      { path: '/courses', element: <CourseList /> },
+      { path: '/courses/:slug', element: <CourseDetail /> },
+      { path: '/courses/:slug/learn/:lessonId', element: <VideoLearning /> },
+      { path: '/coding', element: <CodingArena /> },
+      { path: '/coding/:id', element: <CodingProblem /> },
+      { path: '/ai', element: <AIAssistant /> },
+      { path: '/jobs', element: <JobPortal /> },
+      { path: '/jobs/:id', element: <JobDetail /> },
+      { path: '/forum', element: <Forum /> },
+      { path: '/forum/:id', element: <ForumThread /> },
+      { path: '/chat', element: <Chat /> },
+      { path: '/resume', element: <ResumeBuilder /> },
+      { path: '/interview', element: <MockInterview /> },
+      { path: '/profile', element: <Profile /> },
+      { path: '/profile/:userId', element: <Profile /> },
+      { path: '/certificates', element: <Certificates /> },
+      { path: '/referral', element: <Referral /> },
+      { path: '/badges', element: <Badges /> },
+    ]
+  },
+
+  // Admin
   {
     path: '/admin',
-    element: (
-      <ProtectedRoute adminOnly>
-        <PageShell />
-      </ProtectedRoute>
-    ),
-    children: adminRoutes
+    element: <ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>
   },
-  {
-    path: '/access-denied',
-    element: <div className="min-h-screen bg-[#0d0d0f] p-10 text-2xl font-bold text-white">Access denied.</div>
-  },
-  { path: '*', element: <Navigate to="/" replace /> }
-];
 
-export const router = createBrowserRouter(appRoutes);
+  // Instructor
+  {
+    path: '/instructor',
+    element: <ProtectedRoute roles={['instructor', 'admin']}><InstructorDashboard /></ProtectedRoute>
+  },
+
+  { path: '*', element: <NotFound /> }
+]);

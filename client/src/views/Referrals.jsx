@@ -1,119 +1,170 @@
+// client/src/pages/referral/Referral.jsx
+// Matches video: "Give 10% off. Earn 100 XP per friend." + referral link + stats grid + leaderboard
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { Copy, Check, Gift, Users, TrendingUp, Share2 } from 'lucide-react';
-import { api } from '../services/api';
+import { Copy, Check, Share2, Gift, Users, CheckCircle, Clock, Zap, Trophy } from 'lucide-react';
+import { api } from '../../services/api';
 
-export default function Referrals() {
-  const { user: authUser } = useSelector((s) => s.auth);
-  const [user, setUser]   = useState(null);
+export default function Referral() {
+  const { user } = useSelector(s => s.auth);
   const [copied, setCopied] = useState(false);
+  const [stats, setStats] = useState({ invited: 0, completed: 0, pending: 0, xpEarned: 0 });
+  const [invites, setInvites] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const referralLink = `${window.location.origin}/register?ref=${user?.referralCode || ''}`;
 
   useEffect(() => {
-    api.get('/users/me').then(({ data }) => setUser(data.user)).catch(() => {});
+    Promise.all([
+      api.get('/referrals/stats').catch(() => ({ data: { invited: 0, completed: 0, pending: 0, xpEarned: 0 } })),
+      api.get('/referrals/invites').catch(() => ({ data: [] })),
+      api.get('/referrals/leaderboard').catch(() => ({ data: [] })),
+    ]).then(([statsRes, invitesRes, lbRes]) => {
+      setStats(statsRes.data);
+      setInvites(invitesRes.data);
+      setLeaderboard(lbRes.data);
+    }).finally(() => setLoading(false));
   }, []);
 
-  const refCode = user?.referralCode || authUser?.referralCode || '';
-  const refLink = refCode ? `${window.location.origin}/register?ref=${refCode}` : '';
-  const refCount = user?.referralCount ?? authUser?.referralCount ?? 0;
-
-  const copy = (text) => {
-    navigator.clipboard.writeText(text).catch(() => {});
+  const copyLink = () => {
+    navigator.clipboard.writeText(referralLink);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 2500);
   };
 
-  const steps = [
-    { icon: Share2, title: 'Share your link', desc: 'Send your unique referral link to friends or post it online.' },
-    { icon: Users,  title: 'They sign up',    desc: 'When someone registers using your link, they\'re linked to your account.' },
-    { icon: Gift,   title: 'Both benefit',    desc: 'You earn referral credit — they get a head start on their learning journey.' },
+  const shareLink = () => {
+    if (navigator.share) {
+      navigator.share({ title: 'Join SkillSphere', text: 'Get 10% off with my referral!', url: referralLink });
+    } else {
+      copyLink();
+    }
+  };
+
+  const STAT_CARDS = [
+    { icon: Users, label: 'Friends invited', value: stats.invited, color: 'text-indigo-400' },
+    { icon: CheckCircle, label: 'Completed', value: stats.completed, color: 'text-emerald-400' },
+    { icon: Clock, label: 'Pending', value: stats.pending, color: 'text-amber-400' },
+    { icon: Zap, label: 'XP earned', value: stats.xpEarned, color: 'text-yellow-400' },
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">/ Referrals</p>
-        <h1 className="mt-1 text-3xl font-black text-white">Refer &amp; earn</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Invite friends to SkillSphere. Every signup through your link is tracked automatically.
+    <div className="mx-auto max-w-4xl px-4 py-8 md:px-6">
+      {/* Hero */}
+      <div className="mb-8">
+        <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">/ REFER A FRIEND</p>
+        <h1 className="mt-2 text-5xl font-black leading-tight text-white">
+          Give <span className="text-amber-400">10% off.</span>
+          <br />
+          Earn <span className="text-amber-400">100 XP</span> per friend.
+        </h1>
+        <p className="mt-3 max-w-xl text-slate-400">
+          Share your link. When a friend joins and makes their first payment, you climb the leaderboard and unlock XP toward your next level.
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-xl border border-white/8 bg-[#18181b] p-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-            <Users size={12} /> Referred users
-          </p>
-          <p className="mt-2 text-5xl font-black text-white">{refCount}</p>
-          <p className="mt-1 text-xs text-slate-500">Total signups via your link</p>
-        </div>
-        <div className="rounded-xl border border-white/8 bg-[#18181b] p-6">
-          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-            <TrendingUp size={12} /> Your code
-          </p>
-          <p className="mt-2 text-2xl font-black tracking-widest text-indigo-400 font-mono">
-            {refCode || '—'}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">Share this code directly</p>
-        </div>
-        <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/6 p-6 sm:col-span-2 lg:col-span-1">
-          <p className="text-xs font-semibold uppercase tracking-widest text-indigo-400 flex items-center gap-1.5">
-            <Gift size={12} /> Bonus
-          </p>
-          <p className="mt-2 text-lg font-bold text-white">Every friend matters</p>
-          <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-            Referrals are tracked and may unlock future rewards as the program grows.
-          </p>
-        </div>
-      </div>
-
-      {/* Referral link card */}
-      <div className="rounded-xl border border-white/10 bg-[#18181b] p-6">
-        <h2 className="font-bold text-white text-lg mb-1">Your referral link</h2>
-        <p className="text-sm text-slate-400 mb-4">
-          Anyone who clicks this link and registers will be credited to your account.
-        </p>
-        {refLink ? (
-          <div className="flex items-center gap-2">
-            <input
-              readOnly
-              value={refLink}
-              className="flex-1 rounded-lg border border-white/10 bg-[#0d0d0f] px-4 py-3 font-mono text-xs text-slate-300 outline-none select-all"
-              onClick={(e) => e.target.select()}
-            />
-            <button
-              onClick={() => copy(refLink)}
-              className="flex shrink-0 items-center gap-2 rounded-lg bg-indigo-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400"
-              type="button"
-            >
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              {copied ? 'Copied!' : 'Copy link'}
-            </button>
+      {/* Referral Link Card */}
+      <div className="mb-6 rounded-2xl border border-white/10 bg-[#0d0e1a] p-6">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-500/15">
+            <Gift size={18} className="text-indigo-400" />
           </div>
-        ) : (
-          <p className="text-sm text-slate-500 italic">Loading your referral link…</p>
-        )}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your referral link</p>
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <input
+            readOnly
+            value={referralLink}
+            className="flex-1 min-w-0 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-300 outline-none font-mono"
+          />
+          <button onClick={copyLink}
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-white hover:border-white/30 hover:bg-white/5 transition">
+            {copied ? <><Check size={14} className="text-emerald-400" /> Copied!</> : <><Copy size={14} /> Copy link</>}
+          </button>
+          <button onClick={shareLink}
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold text-white hover:border-white/30 hover:bg-white/5 transition">
+            <Share2 size={14} /> Share
+          </button>
+        </div>
+
+        <p className="mt-3 text-xs text-slate-500">
+          Your code: <span className="font-mono font-bold text-indigo-400">{user?.referralCode || 'LOADING...'}</span>
+        </p>
       </div>
 
-      {/* How it works */}
-      <div>
-        <h2 className="font-bold text-white text-lg mb-4">How it works</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {steps.map(({ icon: Icon, title, desc }, i) => (
-            <div key={title} className="rounded-xl border border-white/8 bg-[#18181b] p-5">
-              <div className="mb-4 flex items-center gap-3">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-500/15 text-indigo-400">
-                  <Icon size={16} />
-                </span>
-                <span className="text-xs font-bold text-slate-500">Step {i + 1}</span>
-              </div>
-              <h3 className="font-bold text-white text-sm">{title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">{desc}</p>
+      {/* Stats Grid */}
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+        {STAT_CARDS.map(({ icon: Icon, label, value, color }) => (
+          <div key={label} className="rounded-xl border border-white/8 bg-[#0d0e1a] p-5">
+            <Icon size={18} className={`mb-3 ${color}`} />
+            <p className="text-3xl font-black text-white">{value}</p>
+            <p className="mt-1 text-xs text-slate-500">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Bottom grid */}
+      <div className="grid gap-5 md:grid-cols-2">
+        {/* My Invites */}
+        <div className="rounded-xl border border-white/8 bg-[#0d0e1a] p-5">
+          <h2 className="mb-4 font-bold text-white">My invites</h2>
+          {invites.length === 0 ? (
+            <p className="py-4 text-sm text-slate-500">No invites yet. Share your link to get started.</p>
+          ) : (
+            <div className="space-y-3">
+              {invites.map((inv, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="grid h-7 w-7 place-items-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
+                      {inv.name?.[0]?.toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-white">{inv.name}</p>
+                      <p className="text-xs text-slate-500">{inv.joinedAt ? new Date(inv.joinedAt).toLocaleDateString() : 'Pending'}</p>
+                    </div>
+                  </div>
+                  <span className={`text-xs font-semibold ${inv.completed ? 'text-emerald-400' : 'text-amber-400'}`}>
+                    {inv.completed ? '✓ Completed' : '⏳ Pending'}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
+        </div>
+
+        {/* Top Referrers */}
+        <div className="rounded-xl border border-white/8 bg-[#0d0e1a] p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Trophy size={16} className="text-amber-400" />
+            <h2 className="font-bold text-white">Top referrers</h2>
+          </div>
+          {leaderboard.length === 0 ? (
+            <p className="py-4 text-sm text-slate-500">Be the first to climb the leaderboard.</p>
+          ) : (
+            <div className="space-y-3">
+              {leaderboard.slice(0, 5).map((entry, i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <span className={`w-5 text-center text-sm font-black ${
+                    i === 0 ? 'text-amber-400' : i === 1 ? 'text-slate-300' : i === 2 ? 'text-amber-600' : 'text-slate-500'
+                  }`}>#{i + 1}</span>
+                  <div className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-xs font-bold text-white">
+                    {entry.name?.[0]?.toUpperCase()}
+                  </div>
+                  <p className="flex-1 text-sm font-medium text-white">{entry.name}</p>
+                  <p className="text-sm font-bold text-indigo-400">{entry.referralCount} friends</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
+
+      <p className="mt-6 text-center text-xs text-slate-600">
+        XP is credited when your friend completes their first paid checkout. Self-referrals are not eligible.
+      </p>
     </div>
   );
 }
