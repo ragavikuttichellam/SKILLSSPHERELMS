@@ -2,100 +2,165 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
-// Layouts
+// ── Layouts ───────────────────────────────────────────────────────────────────
 import AppLayout from '../components/layout/AppLayout';
 
+// ── Public pages ──────────────────────────────────────────────────────────────
+import Landing from '../views/Landing';
+import { Login, Register, ForgotPassword } from '../views/AuthPages';
 
-// Pages
-import Landing from '../pages/landing/Landing';
-import { Login, Register, ForgotPassword } from '../pages/auth/AuthPages';
+// ── Dashboard ─────────────────────────────────────────────────────────────────
 import StudentDashboard from '../pages/dashboard/StudentDashboard';
-import AdminDashboard from '../pages/admin/AdminDashboard';
-import InstructorDashboard from '../pages/dashboard/InstructorDashboard';
-import CourseList from '../pages/courses/CourseList';
-import CourseDetail from '../pages/courses/CourseDetail';
-import VideoLearning from '../pages/courses/VideoLearning';
+
+// ── Admin ─────────────────────────────────────────────────────────────────────
+import Admin from '../views/Admin';
+
+// ── Courses ───────────────────────────────────────────────────────────────────
+import Courses from '../views/Courses';
+import { CourseDetails, VideoLearning } from '../views/FeaturePages';
+
+// ── Coding ────────────────────────────────────────────────────────────────────
 import CodingArena from '../pages/coding/CodingArena';
 import CodingProblem from '../pages/coding/CodingProblem';
-import AIAssistant from '../pages/ai/AIAssistant';
-import JobPortal from '../pages/jobs/JobPortal';
-import JobDetail from '../pages/jobs/JobDetail';
-import Forum from '../pages/forum/Forum';
-import ForumThread from '../pages/forum/ForumThread';
-import Chat from '../pages/chat/Chat';
-import ResumeBuilder from '../pages/resume/ResumeBuilder';
-import MockInterview from '../pages/interview/MockInterview';
-import Profile from '../pages/profile/Profile';
-import Referral from '../pages/referral/Referral'
-import Badges from '../pages/badges/Badges';
-import Certificates from '../pages/profile/Certificates';
-import NotFound from '../pages/NotFound';
 
-// Guards
+// ── AI ────────────────────────────────────────────────────────────────────────
+import AIAssistant from '../views/AiAssistant';
+
+// ── Jobs ──────────────────────────────────────────────────────────────────────
+import Jobs from '../views/Jobs';
+import { JobDetails } from '../views/FeaturePages';
+
+// ── Forum ─────────────────────────────────────────────────────────────────────
+import Forum from '../views/Forum';
+import ForumThread from '../views/ForumThread';
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+import Chat from '../views/Chat';
+
+// ── Resume / Interview ────────────────────────────────────────────────────────
+import { ResumeBuilder, Certificates } from '../views/FeaturePages';
+
+// ── Profile ───────────────────────────────────────────────────────────────────
+import { Profile } from '../views/FeaturePages';
+
+// ── Referral / Badges ─────────────────────────────────────────────────────────
+import Referral from '../views/Referrals';
+import Badges from '../views/Badges';
+
+// ── Billing ───────────────────────────────────────────────────────────────────
+import Billing from '../views/Billing';
+
+// ── 404 ───────────────────────────────────────────────────────────────────────
+// NotFound doesn't exist yet — inline a simple one so the app doesn't crash
+function NotFound() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#06070f] text-white">
+      <h1 className="text-6xl font-black text-indigo-400">404</h1>
+      <p className="mt-4 text-slate-400">Page not found</p>
+      <a href="/dashboard" className="mt-6 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold hover:bg-indigo-600">
+        Go to Dashboard
+      </a>
+    </div>
+  );
+}
+
+// ── Route guards ──────────────────────────────────────────────────────────────
+
 function ProtectedRoute({ children, roles }) {
-  const { isAuthenticated, user, isInitializing } = useSelector(s => s.auth);
-  if (isInitializing) return <div className="flex h-screen items-center justify-center bg-[#06070f]"><div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" /></div>;
+  const { isAuthenticated, user, isInitializing } = useSelector((s) => s.auth);
+  if (isInitializing) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-[#06070f]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+      </div>
+    );
+  }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user?.role)) return <Navigate to="/dashboard" replace />;
   return children;
 }
 
 function GuestRoute({ children }) {
-  const { isAuthenticated, isInitializing } = useSelector(s => s.auth);
+  const { isAuthenticated, isInitializing } = useSelector((s) => s.auth);
   if (isInitializing) return null;
   if (isAuthenticated) return <Navigate to="/dashboard" replace />;
   return children;
 }
 
+// ── Router ────────────────────────────────────────────────────────────────────
+
 export const router = createBrowserRouter([
-  // Public
+  // ── Public ────────────────────────────────────────────────────────────────
   { path: '/', element: <Landing /> },
   {
-    element: <AuthLayout />,
-    children: [
-      { path: '/login', element: <GuestRoute><Login /></GuestRoute> },
-      { path: '/register', element: <GuestRoute><Register /></GuestRoute> },
-      { path: '/forgot-password', element: <ForgotPassword /> },
-    ]
+    path: '/login',
+    element: <GuestRoute><Login /></GuestRoute>,
+  },
+  {
+    path: '/register',
+    element: <GuestRoute><Register /></GuestRoute>,
+  },
+  {
+    path: '/forgot-password',
+    element: <ForgotPassword />,
   },
 
-  // Protected — App shell
+  // ── Protected — App shell ─────────────────────────────────────────────────
   {
     element: <ProtectedRoute><AppLayout /></ProtectedRoute>,
     children: [
-      { path: '/dashboard', element: <StudentDashboard /> },
-      { path: '/courses', element: <CourseList /> },
-      { path: '/courses/:slug', element: <CourseDetail /> },
-      { path: '/courses/:slug/learn/:lessonId', element: <VideoLearning /> },
-      { path: '/coding', element: <CodingArena /> },
-      { path: '/coding/:id', element: <CodingProblem /> },
-      { path: '/ai', element: <AIAssistant /> },
-      { path: '/jobs', element: <JobPortal /> },
-      { path: '/jobs/:id', element: <JobDetail /> },
-      { path: '/forum', element: <Forum /> },
-      { path: '/forum/:id', element: <ForumThread /> },
-      { path: '/chat', element: <Chat /> },
-      { path: '/resume', element: <ResumeBuilder /> },
-      { path: '/interview', element: <MockInterview /> },
-      { path: '/profile', element: <Profile /> },
-      { path: '/profile/:userId', element: <Profile /> },
-      { path: '/certificates', element: <Certificates /> },
-      { path: '/referral', element: <Referral /> },
-      { path: '/badges', element: <Badges /> },
-    ]
+      { path: '/dashboard',                    element: <StudentDashboard /> },
+
+      // Courses
+      { path: '/courses',                      element: <Courses /> },
+      { path: '/courses/:slug',                element: <CourseDetails /> },
+      { path: '/learn/:courseId/:lessonId',    element: <VideoLearning /> },
+
+      // Coding
+      { path: '/coding',                       element: <CodingArena /> },
+      { path: '/coding/:id',                   element: <CodingProblem /> },
+
+      // AI
+      { path: '/ai',                           element: <AIAssistant /> },
+
+      // Jobs
+      { path: '/jobs',                         element: <Jobs /> },
+      { path: '/jobs/:slug',                   element: <JobDetails /> },
+
+      // Forum
+      { path: '/forum',                        element: <Forum /> },
+      { path: '/forum/:id',                    element: <ForumThread /> },
+
+      // Chat
+      { path: '/chat',                         element: <Chat /> },
+
+      // Resume & Interview
+      { path: '/resume',                       element: <ResumeBuilder /> },
+
+      // Profile & Certificates
+      { path: '/profile',                      element: <Profile /> },
+      { path: '/profile/:userId',              element: <Profile /> },
+      { path: '/certificates',                 element: <Certificates /> },
+
+      // Referral & Badges
+      { path: '/referral',                     element: <Referral /> },
+      { path: '/badges',                       element: <Badges /> },
+
+      // Billing
+      { path: '/billing',                      element: <Billing /> },
+    ],
   },
 
-  // Admin
+  // ── Admin ─────────────────────────────────────────────────────────────────
   {
     path: '/admin',
-    element: <ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>
+    element: (
+      <ProtectedRoute roles={['admin']}>
+        <Admin />
+      </ProtectedRoute>
+    ),
   },
 
-  // Instructor
-  {
-    path: '/instructor',
-    element: <ProtectedRoute roles={['instructor', 'admin']}><InstructorDashboard /></ProtectedRoute>
-  },
-
-  { path: '*', element: <NotFound /> }
+  // ── Catch-all ─────────────────────────────────────────────────────────────
+  { path: '*', element: <NotFound /> },
 ]);

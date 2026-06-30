@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { Copy, Check, Share2, Gift, Users, CheckCircle, Clock, Zap, Trophy } from 'lucide-react';
-import { api } from '../../services/api';
+import { api } from '../services/api';
 
 export default function Referral() {
   const { user } = useSelector(s => s.auth);

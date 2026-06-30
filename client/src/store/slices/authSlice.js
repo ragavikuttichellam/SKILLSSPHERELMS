@@ -1,13 +1,6 @@
-
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { api } from '../../services/api';
+import { api, setAccessToken, clearAccessToken } from '../../services/api';
 
-
-
-
-const TOKEN_KEY = 'skillsphere_access_token';
-const hasStoredToken = () => Boolean(localStorage.getItem(TOKEN_KEY));
-const clearStoredToken = () => localStorage.removeItem(TOKEN_KEY);
 const getErrorMessage = (error, fallback) =>
   error.response?.data?.message ||
   error.response?.data?.errors?.[0]?.msg ||
@@ -19,14 +12,16 @@ export function roleHomePath(user) {
   return user?.role === 'admin' ? '/admin' : '/dashboard';
 }
 
+// ── Thunks ────────────────────────────────────────────────────────────────────
+
 export const login = createAsyncThunk('auth/login', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await api.post('/auth/login', payload);
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
+    setAccessToken(data.accessToken);
     if (import.meta.env.DEV) console.debug('[auth] login succeeded');
     return data.user;
   } catch (error) {
-    clearStoredToken();
+    clearAccessToken();
     return rejectWithValue(getErrorMessage(error, 'Unable to login'));
   }
 });
@@ -34,21 +29,29 @@ export const login = createAsyncThunk('auth/login', async (payload, { rejectWith
 export const register = createAsyncThunk('auth/register', async (payload, { rejectWithValue }) => {
   try {
     const { data } = await api.post('/auth/register', payload);
-    localStorage.setItem(TOKEN_KEY, data.accessToken);
+    setAccessToken(data.accessToken);
     if (import.meta.env.DEV) console.debug('[auth] registration succeeded');
     return data.user;
   } catch (error) {
-    clearStoredToken();
+    clearAccessToken();
     return rejectWithValue(getErrorMessage(error, 'Unable to register'));
   }
 });
 
+// Called on app boot — uses the httpOnly refresh-token cookie to restore the session.
+// No localStorage needed: api.js refresh interceptor handles the token in memory.
 export const loadSession = createAsyncThunk('auth/loadSession', async (_, { rejectWithValue }) => {
   try {
+    // First silently refresh to get a fresh access token into memory
+    const { data: refreshData } = await api.post('/auth/refresh');
+    setAccessToken(refreshData.accessToken);
+
+    // Then fetch the full user profile
     const { data } = await api.get('/users/me');
     if (import.meta.env.DEV) console.debug('[auth] session loaded');
-    return data.user;
+    return data.user ?? refreshData.user;
   } catch (error) {
+    clearAccessToken();
     return rejectWithValue(getErrorMessage(error, 'Session validation failed'));
   }
 });
@@ -56,31 +59,28 @@ export const loadSession = createAsyncThunk('auth/loadSession', async (_, { reje
 export const logoutUser = createAsyncThunk('auth/logout', async (_, { rejectWithValue }) => {
   try {
     await api.post('/auth/logout');
-    clearStoredToken();
   } catch (error) {
-    clearStoredToken();
     return rejectWithValue(getErrorMessage(error, 'Unable to logout'));
+  } finally {
+    // Always clear the in-memory token, even if the server call fails
+    clearAccessToken();
   }
 });
+
+// ── Slice ─────────────────────────────────────────────────────────────────────
 
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
     user: null,
     isAuthenticated: false,
-    isInitializing: hasStoredToken(),
-    isInitialized: !hasStoredToken(),
+    // On first load, attempt to restore from refresh cookie — start in initializing state
+    isInitializing: true,
+    isInitialized: false,
     status: 'idle',
-    error: null
+    error: null,
   },
   reducers: {
-    logoutUser(state) {
-      state.user = null;
-      state.isAuthenticated = false;
-      state.isInitializing = false;
-      state.isInitialized = true;
-      clearStoredToken();
-    },
     setUser(state, action) {
       state.user = action.payload;
       state.isAuthenticated = Boolean(action.payload);
@@ -94,10 +94,11 @@ const authSlice = createSlice({
       state.isInitialized = true;
       state.status = 'idle';
       state.error = null;
-    }
+    },
   },
   extraReducers: (builder) => {
     builder
+      // ── Login ──────────────────────────────────────────────────────────────
       .addCase(login.pending, (state) => {
         state.status = 'loading';
         state.error = null;
@@ -118,6 +119,8 @@ const authSlice = createSlice({
         state.isInitializing = false;
         state.isInitialized = true;
       })
+
+      // ── Register ───────────────────────────────────────────────────────────
       .addCase(register.pending, (state) => {
         state.status = 'loading';
         state.error = null;
@@ -138,6 +141,8 @@ const authSlice = createSlice({
         state.isInitializing = false;
         state.isInitialized = true;
       })
+
+      // ── Load session ───────────────────────────────────────────────────────
       .addCase(loadSession.pending, (state) => {
         state.status = 'loading';
         state.error = null;
@@ -153,7 +158,6 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(loadSession.rejected, (state, action) => {
-        clearStoredToken();
         state.user = null;
         state.isAuthenticated = false;
         state.isInitializing = false;
@@ -161,6 +165,8 @@ const authSlice = createSlice({
         state.status = 'failed';
         state.error = action.payload ?? action.error?.message ?? 'Session validation failed';
       })
+
+      // ── Logout ─────────────────────────────────────────────────────────────
       .addCase(logoutUser.fulfilled, (state) => {
         state.user = null;
         state.isAuthenticated = false;
@@ -169,8 +175,8 @@ const authSlice = createSlice({
         state.status = 'idle';
         state.error = null;
       })
-      // Clear error on logout even if the server call failed — token is cleared either way.
       .addCase(logoutUser.rejected, (state) => {
+        // Token is cleared in the thunk's finally block regardless
         state.user = null;
         state.isAuthenticated = false;
         state.isInitializing = false;
@@ -178,8 +184,8 @@ const authSlice = createSlice({
         state.status = 'idle';
         state.error = null;
       });
-  }
+  },
 });
 
-export const { logout, setUser, finishAuthInitialization } = authSlice.actions;
+export const { setUser, finishAuthInitialization } = authSlice.actions;
 export default authSlice.reducer;

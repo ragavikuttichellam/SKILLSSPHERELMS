@@ -1,18 +1,18 @@
-// client/src/pages/forum/Forum.jsx
-// Matches video: thread list, vote count, category + sort filters, + New thread button
+
+
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Plus, MessageSquare, ChevronUp, ChevronDown, CheckCircle } from 'lucide-react';
-import { api } from '../../services/api';
-import { useSelector } from 'react-redux';
+import { api } from '../services/api';
 
-const CATEGORIES = ['All categories', 'Q&A', 'Showcase', 'Announcements', 'General'];
-const SORT_OPTIONS = ['Recent', 'Top', 'Unanswered'];
+const CATEGORIES = ['All categories', 'Q&A', 'Showcase', 'Announcements', 'Help', 'General'];
+const SORT_OPTIONS = ['Recent', 'Top'];
 
 const CATEGORY_COLORS = {
   'Q&A': 'border-blue-500/30 bg-blue-500/10 text-blue-400',
   'Showcase': 'border-purple-500/30 bg-purple-500/10 text-purple-400',
   'Announcements': 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+  'Help': 'border-pink-500/30 bg-pink-500/10 text-pink-400',
   'General': 'border-slate-500/30 bg-slate-500/10 text-slate-400',
 };
 
@@ -65,14 +65,19 @@ function ThreadCard({ thread }) {
             <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${catClass}`}>
               {thread.category}
             </span>
-            {!thread.answeredAt && (
+            {!thread.answered && (
               <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-xs text-slate-500">
                 Unanswered
               </span>
             )}
-            {thread.answeredAt && (
+            {thread.answered && (
               <span className="flex items-center gap-1 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-400">
                 <CheckCircle size={10} /> Answered
+              </span>
+            )}
+            {thread.pinned && (
+              <span className="rounded-md border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-xs text-indigo-400">
+                Pinned
               </span>
             )}
           </div>
@@ -80,7 +85,7 @@ function ThreadCard({ thread }) {
           <h3 className="font-bold text-white group-hover:text-indigo-300 transition line-clamp-1">
             {thread.title}
           </h3>
-          <p className="mt-1 text-sm text-slate-400 line-clamp-2">{thread.content}</p>
+          <p className="mt-1 text-sm text-slate-400 line-clamp-2">{thread.body}</p>
 
           {/* Footer */}
           <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
@@ -94,7 +99,7 @@ function ThreadCard({ thread }) {
             <span>{formatTimeAgo(thread.createdAt)}</span>
             <span>·</span>
             <span className="flex items-center gap-1">
-              <MessageSquare size={10} /> {thread.replyCount || 0}
+              <MessageSquare size={10} /> {thread.replies?.length || 0}
             </span>
           </div>
         </div>
@@ -104,19 +109,28 @@ function ThreadCard({ thread }) {
 }
 
 function NewThreadModal({ onClose, onCreated }) {
-  const [form, setForm] = useState({ title: '', content: '', category: 'Q&A' });
+  const [form, setForm] = useState({ title: '', body: '', category: 'Q&A' });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.content.trim()) return;
+    if (form.title.trim().length < 5) {
+      setError('Title must be at least 5 characters.');
+      return;
+    }
+    if (form.body.trim().length < 10) {
+      setError('Body must be at least 10 characters.');
+      return;
+    }
     setLoading(true);
+    setError('');
     try {
-      const { data } = await api.post('/forum', form);
-      onCreated(data);
+      const { data } = await api.post('/forum/threads', form);
+      onCreated(data.data);
       onClose();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create thread');
+      setError(err.response?.data?.message || err.response?.data?.errors?.[0]?.msg || 'Failed to create thread');
     } finally {
       setLoading(false);
     }
@@ -126,6 +140,11 @@ function NewThreadModal({ onClose, onCreated }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0d0e1a] p-6">
         <h2 className="mb-5 text-lg font-bold text-white">New thread</h2>
+        {error && (
+          <div className="mb-4 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            {error}
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">Category</label>
@@ -137,12 +156,12 @@ function NewThreadModal({ onClose, onCreated }) {
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">Title</label>
             <input value={form.title} onChange={e => setForm({...form, title: e.target.value})}
-              placeholder="What's your question or topic?" maxLength={200}
+              placeholder="What's your question or topic?" maxLength={180}
               className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500/50" />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">Content</label>
-            <textarea value={form.content} onChange={e => setForm({...form, content: e.target.value})}
+            <textarea value={form.body} onChange={e => setForm({...form, body: e.target.value})}
               placeholder="Describe your question or share your update..." rows={5} maxLength={5000}
               className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-indigo-500/50 resize-none" />
           </div>
@@ -171,20 +190,21 @@ export default function Forum() {
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+
     const params = new URLSearchParams();
     if (category !== 'All categories') params.set('category', category);
-    if (sort !== 'Recent') params.set('sort', sort.toLowerCase());
+    if (sort === 'Top') params.set('sort', 'votes');
+    if (search) params.set('search', search);
 
-    api.get(`/forum?${params}`)
-      .then(r => setThreads(r.data?.threads || r.data || []))
-      .catch(() => setThreads(SAMPLE_THREADS))
-      .finally(() => setLoading(false));
-  }, [category, sort]);
+    api.get(`/forum/threads?${params}`)
+      .then(({ data }) => { if (!cancelled) setThreads(data.data || []); })
+      .catch(() => { if (!cancelled) setThreads([]); })
+      .finally(() => { if (!cancelled) setLoading(false); });
 
-  const filtered = threads.filter(t => {
-    const q = search.toLowerCase();
-    return !q || t.title?.toLowerCase().includes(q) || t.content?.toLowerCase().includes(q);
-  });
+    return () => { cancelled = true; };
+  }, [category, sort, search]);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 md:px-6">
@@ -194,7 +214,7 @@ export default function Forum() {
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">/ COMMUNITY</p>
           <h1 className="mt-1 text-4xl font-black text-white">Discussions</h1>
           <p className="mt-1 text-sm text-slate-400">
-            {filtered.length} threads · ask questions, share wins, help peers.
+            {threads.length} threads · ask questions, share wins, help peers.
           </p>
         </div>
         <button onClick={() => setShowModal(true)}
@@ -218,11 +238,11 @@ export default function Forum() {
       {/* Thread List */}
       {loading ? (
         <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-28 rounded-xl bg-white/5 animate-pulse" />)}</div>
-      ) : filtered.length === 0 ? (
+      ) : threads.length === 0 ? (
         <div className="py-16 text-center text-slate-500">No threads found. Start a discussion!</div>
       ) : (
         <div className="space-y-3">
-          {filtered.map(thread => <ThreadCard key={thread._id} thread={thread} />)}
+          {threads.map(thread => <ThreadCard key={thread._id} thread={thread} />)}
         </div>
       )}
 
@@ -244,10 +264,3 @@ function formatTimeAgo(date) {
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
   return `${Math.floor(diff / 86400)}d ago`;
 }
-
-const SAMPLE_THREADS = [
-  { _id: '1', category: 'Announcements', title: '[seed] Welcome to SkillSphere Discussions 👋', content: 'This is the place to ask questions, share what you\'re learning, post project showcases...', votes: 0, author: { name: 'Alex Kim', role: 'student' }, createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000), replyCount: 0 },
-  { _id: '2', category: 'Showcase', title: '[seed] Just finished the React + Hooks course — sharing my notes app', content: 'Spent last weekend building a notes app using everything from the course...', votes: 0, author: { name: 'Sarah Chen', role: 'trainer' }, createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000), replyCount: 0 },
-  { _id: '3', category: 'Q&A', title: '[seed] FastAPI background tasks vs Celery — when to choose what?', content: 'Building an LMS-style app and I need to send emails on enrollment + run nightly aggregate jobs...', votes: 0, author: { name: 'Sarah Chen', role: 'trainer' }, createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000), replyCount: 0 },
-  { _id: '4', category: 'Q&A', title: '[seed] How do I correctly type a generic React component in TypeScript?', content: 'I\'m trying to make a Select<T> that accepts an items array of T plus a getKey/getLabel function...', votes: 0, author: { name: 'Sarah Chen', role: 'trainer' }, createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000), replyCount: 0 },
-];

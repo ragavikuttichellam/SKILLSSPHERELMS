@@ -134,6 +134,19 @@ router.get('/me/applications', async (req, res, next) => {
   }
 });
 
+// ── GET /me/billing ───────────────────────────────────────────────────────────
+router.get('/me/billing', async (req, res, next) => {
+  try {
+    const [payments, subscription] = await Promise.all([
+      Payment.find({ user: req.user.id }).sort('-createdAt').lean(),
+      Subscription.findOne({ user: req.user.id }).sort('-createdAt').lean(),
+    ]);
+    res.json({ payments, subscription });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ── GET /me/quiz-scores ───────────────────────────────────────────────────────
 router.get('/me/quiz-scores', async (req, res, next) => {
   try {
@@ -258,4 +271,4 @@ router.get('/leaderboard', async (req, res, next) => {
   }
 });
 
-export default router;
+export default router; 

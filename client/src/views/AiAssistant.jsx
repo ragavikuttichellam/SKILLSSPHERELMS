@@ -7,7 +7,7 @@ import {
   Send, Loader2, Sparkles, ChevronDown, User, Bot,
   RotateCcw, Copy, Check
 } from 'lucide-react';
-import { api } from '../../services/api';
+import { api } from '../services/api';
 
 const MODES = [
   { id: 'doubt', icon: Brain, label: 'Doubt Solver', placeholder: 'Ask any technical or conceptual question...', system: 'You are a patient technical tutor. Explain concepts clearly with examples.' },
