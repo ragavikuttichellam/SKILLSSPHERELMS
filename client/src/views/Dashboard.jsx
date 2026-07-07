@@ -44,6 +44,39 @@ function SkeletonBlock({ className = '' }) {
   return <div className={`skeleton rounded-lg ${className}`} />;
 }
 
+function CourseCard({ course }) {
+  const progress = Math.round(course.progressPercent ?? 0);
+  return (
+    <article className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 transition hover:-translate-y-1 hover:border-indigo-400/30">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs uppercase tracking-[0.24em] text-indigo-400">Current path</p>
+          <h3 className="mt-3 text-lg font-black text-white truncate">{course.course?.title || course.title || 'SkillSphere course'}</h3>
+          <p className="mt-2 text-sm leading-6 text-slate-400 line-clamp-2">
+            {course.course?.description || course.description || 'Keep moving through the next lesson to stay on track.'}
+          </p>
+        </div>
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+          {progress}%
+        </span>
+      </div>
+      <div className="mt-5 h-2 rounded-full bg-black/30">
+        <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500" style={{ width: `${progress}%` }} />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-400">
+        <span className="rounded-full bg-white/5 px-3 py-2">{course.lessons?.length ?? course.course?.lessons?.length ?? 0} lessons</span>
+        <span className="rounded-full bg-white/5 px-3 py-2">{course.course?.duration || 'N/A'}</span>
+      </div>
+      <Link
+        to={`/learn/${course.course?._id ?? course.courseId ?? course._id}/${course.lastLessonId ?? ''}`}
+        className="gradient-button mt-5 inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black text-white"
+      >
+        Continue course <ArrowRight size={16} />
+      </Link>
+    </article>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useSelector((state) => state.auth);
   const [learning, setLearning] = useState([]);
@@ -257,54 +290,85 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
+      <section className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="glass-panel rounded-xl p-6">
-          <h2 className="text-xl font-black text-white">Recent quiz scores</h2>
-          <div className="mt-5 space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-black text-white">In-progress courses</h2>
+              <p className="mt-2 text-sm text-slate-400">Pick up where you left off in your current learning path.</p>
+            </div>
+            <Link to="/courses" className="text-sm font-bold text-indigo-200 hover:text-white">Browse all courses</Link>
+          </div>
+          <div className="mt-6 space-y-4">
             {loading ? (
               <>
-                <SkeletonBlock className="h-12" />
-                <SkeletonBlock className="h-12" />
-                <SkeletonBlock className="h-12" />
+                <SkeletonBlock className="h-32" />
+                <SkeletonBlock className="h-32" />
               </>
-            ) : quizScores.length ? (
-              quizScores.slice(0, 4).map((score, index) => (
-                <div key={`${score.courseId}-${index}`} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.045] p-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-white">{score.title}</p>
-                    <p className="text-xs text-slate-500">{score.submittedAt ? new Date(score.submittedAt).toLocaleDateString() : 'Recently submitted'}</p>
-                  </div>
-                  <span className="rounded-full bg-indigo-500/15 px-3 py-1 text-sm font-black text-indigo-100">{score.score}%</span>
-                </div>
+            ) : learning.length ? (
+              learning.slice(0, 2).map((course, index) => (
+                <CourseCard key={course.course?._id ?? `${course.courseId}-${index}`} course={course} />
               ))
             ) : (
-              <div className="rounded-lg border border-dashed border-white/14 p-8 text-center text-sm text-slate-500">
-                Quiz scores will appear after your first assessment.
+              <div className="rounded-xl border border-dashed border-white/14 bg-white/[0.03] p-8 text-center text-sm text-slate-500">
+                You haven't started any courses yet. Enroll now to begin your learning journey.
               </div>
             )}
           </div>
         </div>
 
-        <div className="glass-panel rounded-xl p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-black text-white">Achievement momentum</h2>
-            <Link to="/badges" className="text-sm font-bold text-indigo-200 hover:text-white">View badges</Link>
-          </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            {[
-              ['Course Finisher', 'Complete one course this week', '68%'],
-              ['Code Warrior', 'Solve 10 coding challenges', '42%'],
-              ['Career Ready', 'Submit resume and mock interview', '76%']
-            ].map(([title, desc, pct]) => (
-              <div key={title} className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
-                <Trophy className="text-indigo-300" size={22} />
-                <p className="mt-3 font-bold text-white">{title}</p>
-                <p className="mt-1 min-h-10 text-xs leading-5 text-slate-500">{desc}</p>
-                <div className="mt-4 h-1.5 rounded-full bg-black/35">
-                  <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-indigo-400" style={{ width: pct }} />
+        <div className="space-y-5">
+          <div className="glass-panel rounded-xl p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-black text-white">Recent quiz scores</h2>
+              <Link to="/quiz" className="text-sm font-bold text-indigo-200 hover:text-white">Review assessments</Link>
+            </div>
+            <div className="mt-5 space-y-3">
+              {loading ? (
+                <>
+                  <SkeletonBlock className="h-12" />
+                  <SkeletonBlock className="h-12" />
+                  <SkeletonBlock className="h-12" />
+                </>
+              ) : quizScores.length ? (
+                quizScores.slice(0, 4).map((score, index) => (
+                  <div key={`${score.courseId}-${index}`} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.045] p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-white">{score.title}</p>
+                      <p className="text-xs text-slate-500">{score.submittedAt ? new Date(score.submittedAt).toLocaleDateString() : 'Recently submitted'}</p>
+                    </div>
+                    <span className="rounded-full bg-indigo-500/15 px-3 py-1 text-sm font-black text-indigo-100">{score.score}%</span>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-lg border border-dashed border-white/14 p-8 text-center text-sm text-slate-500">
+                  Quiz scores will appear after your first assessment.
                 </div>
-              </div>
-            ))}
+              )}
+            </div>
+          </div>
+
+          <div className="glass-panel rounded-xl p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-black text-white">Achievement momentum</h2>
+              <Link to="/badges" className="text-sm font-bold text-indigo-200 hover:text-white">View badges</Link>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {[
+                ['Course Finisher', 'Complete one course this week', '68%'],
+                ['Code Warrior', 'Solve 10 coding challenges', '42%'],
+                ['Career Ready', 'Submit resume and mock interview', '76%']
+              ].map(([title, desc, pct]) => (
+                <div key={title} className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
+                  <Trophy className="text-indigo-300" size={22} />
+                  <p className="mt-3 font-bold text-white">{title}</p>
+                  <p className="mt-1 min-h-10 text-xs leading-5 text-slate-500">{desc}</p>
+                  <div className="mt-4 h-1.5 rounded-full bg-black/35">
+                    <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-indigo-400" style={{ width: pct }} />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

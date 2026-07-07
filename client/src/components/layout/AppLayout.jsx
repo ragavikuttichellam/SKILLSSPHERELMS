@@ -1,6 +1,6 @@
 // client/src/components/layout/AppLayout.jsx
 // Matches exact design from video: top navbar + page content
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -25,7 +25,9 @@ const NAV_ITEMS = [
 
 function NotificationPanel({ onClose }) {
   const dispatch = useDispatch();
-  const { items, unreadCount } = useSelector(s => s.notifications);
+  const notifications = useSelector((state) => state.notifications);
+  const items = notifications?.items ?? [];
+  const unreadCount = notifications?.unreadCount ?? 0;
 
   useEffect(() => {
     dispatch(fetchNotifications());
@@ -45,8 +47,8 @@ function NotificationPanel({ onClose }) {
         {items.length === 0 ? (
           <div className="py-8 text-center text-xs text-slate-500">No notifications yet</div>
         ) : (
-          items.map((n, i) => (
-            <div key={i} className={`border-b border-white/5 px-4 py-3 text-xs ${!n.readAt ? 'bg-indigo-500/5' : ''}`}>
+          items.map((n) => (
+            <div key={n._id || n.id || n.title} className={`border-b border-white/5 px-4 py-3 text-xs ${!n.readAt ? 'bg-indigo-500/5' : ''}`}>
               <p className="font-medium text-white">{n.title}</p>
               <p className="mt-0.5 text-slate-400">{n.message}</p>
             </div>
@@ -94,8 +96,9 @@ function UserMenu({ user, onClose }) {
 }
 
 export default function AppLayout() {
-  const { user } = useSelector(s => s.auth);
-  const { unreadCount } = useSelector(s => s.notifications);
+  const { user } = useSelector((state) => state.auth);
+  const notifications = useSelector((state) => state.notifications);
+  const unreadCount = notifications?.unreadCount ?? 0;
   const [showNotif, setShowNotif] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -103,14 +106,15 @@ export default function AppLayout() {
   const userRef = useRef();
 
   // Close dropdowns on outside click
-  useEffect(() => {
-    function handler(e) {
-      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotif(false);
-      if (userRef.current && !userRef.current.contains(e.target)) setShowUserMenu(false);
-    }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+  const handleClickOutside = useCallback((e) => {
+    if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotif(false);
+    if (userRef.current && !userRef.current.contains(e.target)) setShowUserMenu(false);
   }, []);
+
+  useEffect(() => {
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [handleClickOutside]);
 
   const navLinkClass = ({ isActive }) =>
     `flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
@@ -170,7 +174,7 @@ export default function AppLayout() {
               >
                 <div className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-xs font-bold text-white">
                   {user?.avatarUrl
-                    ? <img src={user.avatarUrl} className="h-7 w-7 rounded-full object-cover" alt="" />
+                    ? <img src={user.avatarUrl} className="h-7 w-7 rounded-full object-cover" alt={user?.name || 'User avatar'} onError={(e) => { e.target.style.display = 'none'; }} />
                     : initials
                   }
                 </div>

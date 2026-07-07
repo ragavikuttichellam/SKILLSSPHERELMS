@@ -47,28 +47,37 @@ ${code}
         stdin,
       ];
 
+      const isWindows = process.platform === 'win32';
       const child = spawn(process.execPath, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
-        // Prevent access to env variables that could leak secrets
-        env: { PATH: '/usr/bin:/bin' },
-        // Process group so we can kill the whole tree
-        detached: true,
+        env: { PATH: process.env.PATH || '' },
+        detached: !isWindows,
       });
 
       let stdout = '';
       let stderr = '';
       let killed = false;
 
-      const timer = setTimeout(() => {
+      const killChild = () => {
+        if (killed) return;
         killed = true;
-        try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ }
-      }, CPU_TIMEOUT_MS);
+        try {
+          if (isWindows) {
+            child.kill('SIGKILL');
+          } else {
+            process.kill(-child.pid, 'SIGKILL');
+          }
+        } catch {
+          try { child.kill('SIGKILL'); } catch { /* ignore */ }
+        }
+      };
+
+      const timer = setTimeout(killChild, CPU_TIMEOUT_MS);
 
       child.stdout.on('data', (chunk) => {
         stdout += chunk.toString();
         if (Buffer.byteLength(stdout) > MAX_OUTPUT_BYTES) {
-          killed = true;
-          try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ }
+          killChild();
         }
       });
 

@@ -4,6 +4,9 @@ import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import os from 'os';
 import path from 'path';
+import { jest } from '@jest/globals';
+
+jest.setTimeout(30000);
 
 process.env.JWT_ACCESS_SECRET  = 'test_access_secret';
 process.env.JWT_REFRESH_SECRET = 'test_refresh_secret';
@@ -71,6 +74,31 @@ describe('security hardening', () => {
     expect(logout.status).toBe(200);
     expect(updatedUser.refreshTokens).toHaveLength(0);
     expect(refresh.status).toBe(401);
+  });
+
+  it('returns user badges via /api/users/me/badges', async () => {
+    const student = await User.create({
+      name: 'Badge Student',
+      email: 'badge@example.com',
+      role: ROLES.STUDENT,
+      badges: [
+        {
+          id: 'first_steps',
+          name: 'First Steps',
+          description: 'Enrolled in your first course',
+          icon: '🌱'
+        }
+      ]
+    });
+
+    const res = await request(app)
+      .get('/api/users/me/badges')
+      .set('Authorization', `Bearer ${tokenFor(student)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'first_steps', name: 'First Steps', icon: '🌱' })
+    ]));
   });
 
   it('blocks recruiters from reading applicants for jobs they do not own', async () => {

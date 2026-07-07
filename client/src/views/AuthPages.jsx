@@ -113,7 +113,8 @@ export function Register() {
       ).unwrap();
       navigate('/dashboard');
     } catch (err) {
-      setError(err?.message || 'Registration failed. Please try again.');
+      // `err` may be a string (rejectWithValue) or an Error object.
+      setError(err?.message || err || 'Registration failed. Please try again.');
     }
   };
 

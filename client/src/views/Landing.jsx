@@ -34,6 +34,42 @@ const plans = [
   { name: 'Enterprise', price: '₹2,999', period: 'per month', desc: 'Team controls, admin analytics, moderation, billing, and priority support.' }
 ];
 
+const featuredCourses = [
+  {
+    title: 'Full-Stack Web Development',
+    category: 'Web Dev',
+    instructor: 'Nithin Raj',
+    duration: '36h',
+    lessons: 42,
+    students: '21.4k',
+    rating: '4.9',
+    description: 'Build real products with React, Node, Express, and MongoDB in a portfolio-ready path.',
+    accent: 'from-indigo-500 to-violet-500'
+  },
+  {
+    title: 'AI & Machine Learning Bootcamp',
+    category: 'AI',
+    instructor: 'Priya Sharma',
+    duration: '28h',
+    lessons: 34,
+    students: '14.8k',
+    rating: '4.8',
+    description: 'Master AI workflows, model evaluation, and production-ready deployments.',
+    accent: 'from-sky-500 to-cyan-500'
+  },
+  {
+    title: 'Career-Ready Resume Lab',
+    category: 'Career',
+    instructor: 'Arjun K.',
+    duration: '8h',
+    lessons: 12,
+    students: '9.2k',
+    rating: '4.9',
+    description: 'Craft a standout resume, optimize LinkedIn, and prepare for interviews with AI-backed feedback.',
+    accent: 'from-emerald-500 to-teal-500'
+  }
+];
+
 export default function Landing() {
   return (
     <div className="min-h-screen bg-[#06070f] text-white">
@@ -200,6 +236,50 @@ export default function Landing() {
                   <h3 className="text-base font-bold text-white">{title}</h3>
                   <p className="mt-2 text-sm leading-6 text-slate-400">{desc}</p>
                 </motion.article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Featured courses ── */}
+        <section id="featured" className="border-t border-white/8 bg-[#06070f] px-5 py-20">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-indigo-400">Featured courses</p>
+                <h2 className="mt-3 text-4xl font-black text-white">Courses designed for real career outcomes</h2>
+              </div>
+              <p className="max-w-xl text-sm leading-6 text-slate-400">
+                Explore curated programs with video lessons, real projects, AI coaching, and career-ready support.
+              </p>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-3">
+              {featuredCourses.map(({ title, category, instructor, duration, lessons, students, rating, description, accent }) => (
+                <article key={title} className="group overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] transition hover:-translate-y-1 hover:border-indigo-400/30 hover:bg-white/[0.06]">
+                  <div className={`rounded-t-3xl bg-gradient-to-br ${accent} px-5 py-7 text-white`}>
+                    <p className="text-xs uppercase tracking-[0.24em] text-slate-200/80">{category}</p>
+                    <h3 className="mt-4 text-2xl font-black leading-tight">{title}</h3>
+                    <p className="mt-4 text-sm leading-6 text-slate-200/90">{description}</p>
+                  </div>
+                  <div className="space-y-4 p-5">
+                    <div className="flex items-center justify-between text-xs uppercase tracking-[0.24em] text-slate-400">
+                      <span>{lessons} lessons</span>
+                      <span>{duration}</span>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                      <p className="text-sm text-slate-300">Instructor</p>
+                      <p className="mt-2 text-base font-bold text-white">{instructor}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-sm text-slate-300">
+                      <span>{students} learners</span>
+                      <span>★ {rating}</span>
+                    </div>
+                    <Link to="/courses" className="inline-flex w-full items-center justify-center rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/15">
+                      View course
+                    </Link>
+                  </div>
+                </article>
               ))}
             </div>
           </div>

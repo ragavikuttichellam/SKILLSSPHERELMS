@@ -257,6 +257,22 @@ router.get('/me/stats', async (req, res, next) => {
   }
 });
 
+// ── GET /me/badges ──────────────────────────────────────────────────────────
+router.get('/me/badges', requireFullUser, async (req, res, next) => {
+  try {
+    const badges = (req.user.badges ?? []).map((badge) => ({
+      key: badge.id,
+      name: badge.name,
+      description: badge.description,
+      icon: badge.icon,
+      earnedAt: badge.earnedAt
+    }));
+    res.json(badges);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ── GET /leaderboard ──────────────────────────────────────────────────────────
 router.get('/leaderboard', async (req, res, next) => {
   try {

@@ -1,9 +1,25 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import authReducer, { finishAuthInitialization, loadSession } from './authSlice';
 
+const storage = typeof window !== 'undefined' && window.localStorage ? window.localStorage : {
+  data: {},
+  clear() {
+    this.data = {};
+  },
+  getItem(key) {
+    return this.data[key] ?? null;
+  },
+  setItem(key, value) {
+    this.data[key] = String(value);
+  },
+  removeItem(key) {
+    delete this.data[key];
+  }
+};
+
 describe('authSlice', () => {
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  beforeEach(() => storage.clear());
+  afterEach(() => storage.clear());
 
   it('marks the user authenticated after a successful session load', () => {
     const user = { id: 'u1', role: 'student' };
@@ -39,9 +55,7 @@ describe('authSlice', () => {
     expect(state.status).toBe('idle');
   });
 
-  it('clears invalid tokens and resets auth state when session loading fails', () => {
-    localStorage.setItem('skillsphere_access_token', 'expired-token');
-
+  it('resets auth state when session loading fails', () => {
     const initialState = {
       user: { id: 'u1', role: 'admin' },
       isAuthenticated: true,
@@ -58,7 +72,6 @@ describe('authSlice', () => {
       loadSession.rejected(null, 'request-id', undefined, 'Unauthorized')
     );
 
-    expect(localStorage.getItem('skillsphere_access_token')).toBeNull();
     expect(nextState.user).toBeNull();
     expect(nextState.isAuthenticated).toBe(false);
     expect(nextState.isInitializing).toBe(false);

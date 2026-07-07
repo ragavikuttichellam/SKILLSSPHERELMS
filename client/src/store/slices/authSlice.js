@@ -52,6 +52,13 @@ export const loadSession = createAsyncThunk('auth/loadSession', async (_, { reje
     return data.user ?? refreshData.user;
   } catch (error) {
     clearAccessToken();
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.removeItem('skillsphere_access_token');
+      } catch {
+        // ignore when localStorage is unavailable or disabled
+      }
+    }
     return rejectWithValue(getErrorMessage(error, 'Session validation failed'));
   }
 });

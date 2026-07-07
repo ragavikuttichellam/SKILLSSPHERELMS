@@ -32,10 +32,16 @@ export default function Badges() {
   const [earnedKeys, setEarnedKeys] = useState([]);
 
   useEffect(() => {
-    api.get('/users/me/badges').then(({ data }) => {
-      setEarnedKeys((data || []).map((b) => b.key || b));
-    }).catch(() => {});
-  }, []);
+    if (user?.badges?.length) {
+      setEarnedKeys(user.badges.map((badge) => badge.id || badge.key || badge));
+    }
+
+    api.get('/users/me/badges')
+      .then(({ data }) => {
+        setEarnedKeys((data || []).map((badge) => badge.key || badge.id || badge));
+      })
+      .catch(() => {});
+  }, [user?.badges]);
 
   const xp       = user?.xp       ?? 0;
   const level    = user?.level     ?? 1;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { MessageCircle, Send } from 'lucide-react';
-import { api } from '../services/api';
+import { api, getAccessToken } from '../services/api';
 import { io } from 'socket.io-client';
 
 const SERVER_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
@@ -36,7 +36,7 @@ export default function Chat() {
 
   // Socket.IO connection
   useEffect(() => {
-    const token = localStorage.getItem('skillsphere_access_token');
+    const token = getAccessToken();
     if (!token) return;
 
     const socket = io(SERVER_URL, {

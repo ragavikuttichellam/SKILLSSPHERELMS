@@ -76,7 +76,14 @@ function ProtectedRoute({ children, roles }) {
     );
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user?.role)) return <Navigate to="/dashboard" replace />;
+  if (roles && !roles.includes(user?.role)) return (
+    <div className="flex min-h-screen items-center justify-center bg-[#06070f] text-white">
+      <div className="rounded-3xl border border-white/10 bg-[#0f172a] p-10 text-center shadow-2xl shadow-black/30">
+        <h1 className="text-3xl font-bold">Access denied</h1>
+        <p className="mt-3 text-sm text-slate-400">You do not have permission to view this page.</p>
+      </div>
+    </div>
+  );
   return children;
 }
 
@@ -89,7 +96,7 @@ function GuestRoute({ children }) {
 
 // ── Router ────────────────────────────────────────────────────────────────────
 
-export const router = createBrowserRouter([
+export const appRoutes = [
   // ── Public ────────────────────────────────────────────────────────────────
   { path: '/', element: <Landing /> },
   {
@@ -160,7 +167,25 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
   },
+  {
+    path: '/access-denied',
+    element: (
+      <div className="flex min-h-screen items-center justify-center bg-[#06070f] text-white">
+        <div className="rounded-3xl border border-white/10 bg-[#0f172a] p-10 text-center shadow-2xl shadow-black/30">
+          <h1 className="text-3xl font-bold">Access denied</h1>
+          <p className="mt-3 text-sm text-slate-400">You do not have permission to view this page.</p>
+        </div>
+      </div>
+    )
+  },
 
   // ── Catch-all ─────────────────────────────────────────────────────────────
   { path: '*', element: <NotFound /> },
-]);
+];
+
+export function createAppRouter() {
+  if (typeof window === 'undefined') {
+    throw new Error('createAppRouter() can only be called in a browser environment');
+  }
+  return createBrowserRouter(appRoutes);
+}

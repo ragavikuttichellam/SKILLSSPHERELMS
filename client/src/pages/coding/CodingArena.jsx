@@ -51,8 +51,8 @@ export default function CodingArena() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get('/coding')
-      .then(r => setChallenges(r.data || []))
+    api.get('/coding/challenges')
+      .then(r => setChallenges(r.data?.data ?? r.data ?? []))
       .catch(() => setChallenges(SAMPLE_CHALLENGES))
       .finally(() => setLoading(false));
   }, []);

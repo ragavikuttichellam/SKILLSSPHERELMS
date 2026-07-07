@@ -26,14 +26,16 @@ import uploadRoutes from './routes/upload.routes.js';
 
 export const app = express();
 
+// During development we reflect the request origin to support local IPs/dev servers
+// while keeping a strict allowlist in production.
+const allowAnyDevOrigin = env.NODE_ENV !== 'production';
 const corsOptions = {
-  origin(origin, callback) {
-    if (!origin || env.CLIENT_URLS.includes(origin)) {
-      return callback(null, true);
-    }
-
-    return callback(new Error(`CORS blocked origin: ${origin}`));
-  },
+  origin: allowAnyDevOrigin
+    ? true
+    : function origin(originValue, callback) {
+        if (!originValue || env.CLIENT_URLS.includes(originValue)) return callback(null, true);
+        return callback(new Error(`CORS blocked origin: ${originValue}`));
+      },
   credentials: true
 };
 
