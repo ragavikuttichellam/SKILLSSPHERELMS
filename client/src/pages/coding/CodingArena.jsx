@@ -6,9 +6,9 @@ import { Code2, Clock, ChevronDown, CheckCircle, Lock } from 'lucide-react';
 import { api } from '../../services/api';
 
 const DIFFICULTY_COLORS = {
-  Easy: { badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
-  Medium: { badge: 'border-amber-500/30 bg-amber-500/10 text-amber-400', dot: 'bg-amber-400' },
-  Hard: { badge: 'border-red-500/30 bg-red-500/10 text-red-400', dot: 'bg-red-400' },
+  easy: { badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400', dot: 'bg-emerald-400' },
+  medium: { badge: 'border-amber-500/30 bg-amber-500/10 text-amber-400', dot: 'bg-amber-400' },
+  hard: { badge: 'border-red-500/30 bg-red-500/10 text-red-400', dot: 'bg-red-400' },
 };
 
 const LANG_COLORS = {
@@ -20,7 +20,7 @@ const LANG_COLORS = {
 
 function DifficultySelect({ value, onChange }) {
   const [open, setOpen] = useState(false);
-  const options = ['All', 'Easy', 'Medium', 'Hard'];
+  const options = ['all', 'easy', 'medium', 'hard'];
 
   return (
     <div className="relative">
@@ -28,14 +28,15 @@ function DifficultySelect({ value, onChange }) {
         onClick={() => setOpen(!open)}
         className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#0d0e1a] px-4 py-2.5 text-sm font-medium text-white hover:border-white/20"
       >
-        {value} <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="capitalize">{value}</span>
+        <ChevronDown size={14} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="absolute right-0 top-11 z-20 w-36 rounded-xl border border-white/10 bg-[#0d0e1a] shadow-xl overflow-hidden">
           {options.map(opt => (
             <button key={opt} onClick={() => { onChange(opt); setOpen(false); }}
               className="flex w-full items-center justify-between px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white">
-              {opt}
+              <span className="capitalize">{opt}</span>
               {value === opt && <CheckCircle size={13} className="text-indigo-400" />}
             </button>
           ))}
@@ -47,17 +48,27 @@ function DifficultySelect({ value, onChange }) {
 
 export default function CodingArena() {
   const [challenges, setChallenges] = useState([]);
-  const [filter, setFilter] = useState('All');
+  const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadChallenges = () => {
+    setLoading(true);
+    setError('');
     api.get('/coding/challenges')
       .then(r => setChallenges(r.data?.data ?? r.data ?? []))
-      .catch(() => setChallenges(SAMPLE_CHALLENGES))
+      .catch((err) => {
+        setChallenges([]);
+        setError(err.response?.data?.message || 'Unable to load coding challenges.');
+      })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadChallenges();
   }, []);
 
-  const filtered = filter === 'All' ? challenges : challenges.filter(c => c.difficulty === filter);
+  const filtered = filter === 'all' ? challenges : challenges.filter(c => c.difficulty === filter);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 md:px-6">
@@ -66,7 +77,7 @@ export default function CodingArena() {
         <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">/ CODING</p>
         <h1 className="mt-1 text-4xl font-black text-white">Coding challenges</h1>
         <p className="mt-1 text-sm text-slate-400">
-          {filtered.length} sandboxed challenges · Python + JavaScript
+          {filtered.length} sandboxed challenges · JavaScript
         </p>
       </div>
 
@@ -80,12 +91,23 @@ export default function CodingArena() {
         <div className="space-y-3">
           {[1,2,3].map(i => <div key={i} className="h-24 rounded-xl bg-white/5 animate-pulse" />)}
         </div>
+      ) : error ? (
+        <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
+          <p className="text-sm font-semibold text-red-200">{error}</p>
+          <button
+            type="button"
+            onClick={loadChallenges}
+            className="mt-4 rounded-lg border border-red-300/20 px-4 py-2 text-sm font-semibold text-red-100 transition hover:bg-red-500/10"
+          >
+            Retry
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="py-16 text-center text-slate-500">No challenges found.</div>
       ) : (
         <div className="space-y-3">
           {filtered.map((challenge) => {
-            const diff = DIFFICULTY_COLORS[challenge.difficulty] || DIFFICULTY_COLORS.Easy;
+            const diff = DIFFICULTY_COLORS[challenge.difficulty] || DIFFICULTY_COLORS.easy;
             const langColor = LANG_COLORS[challenge.language?.toLowerCase()] || 'text-slate-400 bg-white/5 border-white/10';
 
             return (
@@ -98,7 +120,7 @@ export default function CodingArena() {
                       {/* Difficulty + Language badges */}
                       <div className="mb-1.5 flex items-center gap-2 flex-wrap">
                         <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${diff.badge}`}>
-                          {challenge.difficulty}
+                          <span className="capitalize">{challenge.difficulty}</span>
                         </span>
                         <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold uppercase ${langColor}`}>
                           {challenge.language || 'JS'}
@@ -139,10 +161,3 @@ export default function CodingArena() {
     </div>
   );
 }
-
-// Fallback sample data (matches video exactly)
-const SAMPLE_CHALLENGES = [
-  { _id: '1', title: 'Reverse a string (JS)', description: 'Read a line from stdin and print it reversed.', difficulty: 'Easy', language: 'javascript', tags: ['strings'], estimatedMinutes: 10 },
-  { _id: '2', title: 'Two Sum (sum check)', description: 'Read N, then N integers, then target T. Print YES if any two distinct elements sum to T, else NO.', difficulty: 'Medium', language: 'python', tags: ['hashmap', 'array'], estimatedMinutes: 20 },
-  { _id: '3', title: 'FizzBuzz', description: 'Read an integer N from stdin and print numbers 1..N, replacing multiples of 3 with Fizz, 5 with Buzz.', difficulty: 'Easy', language: 'python', tags: ['loops', 'conditionals'], estimatedMinutes: 15 },
-];

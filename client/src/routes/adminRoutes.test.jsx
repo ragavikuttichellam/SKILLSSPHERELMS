@@ -97,7 +97,36 @@ beforeEach(() => {
       });
     }
 
+    if (url === '/coding/challenges/challenge-1') {
+      return Promise.resolve({
+        data: {
+          success: true,
+          data: {
+            _id: 'challenge-1',
+            title: 'Two Sum',
+            description: 'Return indices for a target sum.',
+            difficulty: 'easy',
+            language: 'javascript',
+            starterCode: 'console.log("ok")',
+            testCases: [{ stdin: '1 2 3', expectedOutput: '3', hidden: false }]
+          }
+        }
+      });
+    }
+
     return Promise.resolve({ data: [] });
+  });
+
+  api.post.mockImplementation((url) => {
+    if (url === '/coding/challenges/challenge-1/run') {
+      return Promise.resolve({ data: { success: true, stdout: 'ok', stderr: '' } });
+    }
+
+    if (url === '/coding/challenges/challenge-1/submit') {
+      return Promise.resolve({ data: { success: true, passed: true, total: 1, passedCount: 1, results: [] } });
+    }
+
+    return Promise.resolve({ data: {} });
   });
 });
 
@@ -166,5 +195,33 @@ describe('real app routes', () => {
     expect(await screen.findByText(/Coding challenges/i)).toBeInTheDocument();
     expect(await screen.findByText(/Two Sum/i)).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/coding/challenges');
+  });
+
+  it('loads coding challenge details through the backend challenge endpoint', async () => {
+    renderRoute('/coding/challenge-1', {
+      user: {
+        id: 'student-1',
+        role: 'student',
+        name: 'Student User'
+      },
+      isAuthenticated: true
+    });
+
+    expect(await screen.findByText(/Two Sum/i)).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith('/coding/challenges/challenge-1');
+    expect(api.get).not.toHaveBeenCalledWith('/coding/challenge-1');
+  });
+
+  it('redirects authenticated guest-route visitors to their role home', async () => {
+    renderRoute('/login', {
+      user: {
+        id: 'recruiter-1',
+        role: 'recruiter',
+        name: 'Recruiter User'
+      },
+      isAuthenticated: true
+    });
+
+    expect(await screen.findByText(/Find your next career move/i)).toBeInTheDocument();
   });
 });

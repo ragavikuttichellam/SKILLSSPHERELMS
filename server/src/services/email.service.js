@@ -4,8 +4,8 @@ import { env } from '../config/env.js';
 function createTransport() {
   if (!env.SMTP_HOST) return null;
   return nodemailer.createTransport({
-    host:   env.SMTP_HOST,
-    port:   parseInt(env.SMTP_PORT || '587'),
+    host: env.SMTP_HOST,
+    port: parseInt(env.SMTP_PORT || '587', 10),
     secure: env.SMTP_SECURE === 'true',
     auth: {
       user: env.SMTP_USER,
@@ -16,12 +16,17 @@ function createTransport() {
 
 const transport = createTransport();
 
+function canLogLocalResetLink() {
+  return env.NODE_ENV !== 'production' && env.CLIENT_URL?.startsWith('http://localhost');
+}
+
 export async function sendPasswordResetEmail(toEmail, resetToken) {
   const resetUrl = `${env.CLIENT_URL}/reset-password?token=${resetToken}`;
 
   if (!transport) {
-    // Dev fallback — log to console so devs can test without SMTP
-    console.info('[email] Password reset link (SMTP not configured):', resetUrl);
+    if (canLogLocalResetLink()) {
+      console.info('[email] Localhost password reset link (SMTP not configured):', resetUrl);
+    }
     return;
   }
 

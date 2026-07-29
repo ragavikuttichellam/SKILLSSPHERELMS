@@ -1,54 +1,74 @@
 // client/src/routes/router.jsx
+import { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { roleHomePath } from '../store/slices/authSlice';
 
 // ── Layouts ───────────────────────────────────────────────────────────────────
 import AppLayout from '../components/layout/AppLayout';
 
 // ── Public pages ──────────────────────────────────────────────────────────────
-import Landing from '../views/Landing';
-import { Login, Register, ForgotPassword } from '../views/AuthPages';
+const Landing = lazy(() => import('../views/Landing'));
+const authPages = () => import('../views/AuthPages');
+const Login = lazy(() => authPages().then((module) => ({ default: module.Login })));
+const Register = lazy(() => authPages().then((module) => ({ default: module.Register })));
+const ForgotPassword = lazy(() => authPages().then((module) => ({ default: module.ForgotPassword })));
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
-import StudentDashboard from '../pages/dashboard/StudentDashboard';
+const StudentDashboard = lazy(() => import('../pages/dashboard/StudentDashboard'));
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
-import Admin from '../views/Admin';
+const Admin = lazy(() => import('../views/Admin'));
 
 // ── Courses ───────────────────────────────────────────────────────────────────
-import Courses from '../views/Courses';
-import { CourseDetails, VideoLearning } from '../views/FeaturePages';
+const Courses = lazy(() => import('../views/Courses'));
+const featurePages = () => import('../views/FeaturePages');
+const CourseDetails = lazy(() => featurePages().then((module) => ({ default: module.CourseDetails })));
+const VideoLearning = lazy(() => featurePages().then((module) => ({ default: module.VideoLearning })));
 
 // ── Coding ────────────────────────────────────────────────────────────────────
-import CodingArena from '../pages/coding/CodingArena';
-import CodingProblem from '../pages/coding/CodingProblem';
+const CodingArena = lazy(() => import('../pages/coding/CodingArena'));
+const CodingProblem = lazy(() => import('../pages/coding/CodingProblem'));
 
 // ── AI ────────────────────────────────────────────────────────────────────────
-import AIAssistant from '../views/AiAssistant';
+const AIAssistant = lazy(() => import('../views/AiAssistant'));
 
 // ── Jobs ──────────────────────────────────────────────────────────────────────
-import Jobs from '../views/Jobs';
-import { JobDetails } from '../views/FeaturePages';
+const Jobs = lazy(() => import('../views/Jobs'));
+const JobDetails = lazy(() => featurePages().then((module) => ({ default: module.JobDetails })));
 
 // ── Forum ─────────────────────────────────────────────────────────────────────
-import Forum from '../views/Forum';
-import ForumThread from '../views/ForumThread';
+const Forum = lazy(() => import('../views/Forum'));
+const ForumThread = lazy(() => import('../views/ForumThread'));
 
 // ── Chat ──────────────────────────────────────────────────────────────────────
-import Chat from '../views/Chat';
+const Chat = lazy(() => import('../views/Chat'));
 
 // ── Resume / Interview ────────────────────────────────────────────────────────
-import { ResumeBuilder, Certificates } from '../views/FeaturePages';
+const ResumeBuilder = lazy(() => featurePages().then((module) => ({ default: module.ResumeBuilder })));
+const Certificates = lazy(() => featurePages().then((module) => ({ default: module.Certificates })));
 
 // ── Profile ───────────────────────────────────────────────────────────────────
-import { Profile } from '../views/FeaturePages';
+const Profile = lazy(() => featurePages().then((module) => ({ default: module.Profile })));
 
 // ── Referral / Badges ─────────────────────────────────────────────────────────
-import Referral from '../views/Referrals';
-import Badges from '../views/Badges';
+const Referral = lazy(() => import('../views/Referrals'));
+const Badges = lazy(() => import('../views/Badges'));
 
 // ── Billing ───────────────────────────────────────────────────────────────────
-import Billing from '../views/Billing';
+const Billing = lazy(() => import('../views/Billing'));
+
+function RouteLoader() {
+  return (
+    <div className="flex h-screen items-center justify-center bg-[#06070f]">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+    </div>
+  );
+}
+
+function LazyPage({ children }) {
+  return <Suspense fallback={<RouteLoader />}>{children}</Suspense>;
+}
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 // NotFound doesn't exist yet — inline a simple one so the app doesn't crash
@@ -88,9 +108,9 @@ function ProtectedRoute({ children, roles }) {
 }
 
 function GuestRoute({ children }) {
-  const { isAuthenticated, isInitializing } = useSelector((s) => s.auth);
+  const { isAuthenticated, isInitializing, user } = useSelector((s) => s.auth);
   if (isInitializing) return null;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (isAuthenticated) return <Navigate to={roleHomePath(user)} replace />;
   return children;
 }
 
@@ -98,63 +118,79 @@ function GuestRoute({ children }) {
 
 export const appRoutes = [
   // ── Public ────────────────────────────────────────────────────────────────
-  { path: '/', element: <Landing /> },
+  { path: '/', element: <LazyPage><Landing /></LazyPage> },
   {
     path: '/login',
-    element: <GuestRoute><Login /></GuestRoute>,
+    element: <GuestRoute><LazyPage><Login /></LazyPage></GuestRoute>,
   },
   {
     path: '/register',
-    element: <GuestRoute><Register /></GuestRoute>,
+    element: <GuestRoute><LazyPage><Register /></LazyPage></GuestRoute>,
   },
   {
     path: '/forgot-password',
-    element: <ForgotPassword />,
+    element: <LazyPage><ForgotPassword /></LazyPage>,
   },
 
   // ── Protected — App shell ─────────────────────────────────────────────────
   {
     element: <ProtectedRoute><AppLayout /></ProtectedRoute>,
     children: [
-      { path: '/dashboard',                    element: <StudentDashboard /> },
+      { path: '/dashboard',                    element: <LazyPage><StudentDashboard /></LazyPage> },
+      {
+        path: '/trainer',
+        element: (
+          <ProtectedRoute roles={['trainer', 'admin']}>
+            <LazyPage><Courses /></LazyPage>
+          </ProtectedRoute>
+        )
+      },
+      {
+        path: '/recruiter',
+        element: (
+          <ProtectedRoute roles={['recruiter', 'admin']}>
+            <LazyPage><Jobs /></LazyPage>
+          </ProtectedRoute>
+        )
+      },
 
       // Courses
-      { path: '/courses',                      element: <Courses /> },
-      { path: '/courses/:slug',                element: <CourseDetails /> },
-      { path: '/learn/:courseId/:lessonId',    element: <VideoLearning /> },
+      { path: '/courses',                      element: <LazyPage><Courses /></LazyPage> },
+      { path: '/courses/:slug',                element: <LazyPage><CourseDetails /></LazyPage> },
+      { path: '/learn/:courseId/:lessonId',    element: <LazyPage><VideoLearning /></LazyPage> },
 
       // Coding
-      { path: '/coding',                       element: <CodingArena /> },
-      { path: '/coding/:id',                   element: <CodingProblem /> },
+      { path: '/coding',                       element: <LazyPage><CodingArena /></LazyPage> },
+      { path: '/coding/:id',                   element: <LazyPage><CodingProblem /></LazyPage> },
 
       // AI
-      { path: '/ai',                           element: <AIAssistant /> },
+      { path: '/ai',                           element: <LazyPage><AIAssistant /></LazyPage> },
 
       // Jobs
-      { path: '/jobs',                         element: <Jobs /> },
-      { path: '/jobs/:slug',                   element: <JobDetails /> },
+      { path: '/jobs',                         element: <LazyPage><Jobs /></LazyPage> },
+      { path: '/jobs/:slug',                   element: <LazyPage><JobDetails /></LazyPage> },
 
       // Forum
-      { path: '/forum',                        element: <Forum /> },
-      { path: '/forum/:id',                    element: <ForumThread /> },
+      { path: '/forum',                        element: <LazyPage><Forum /></LazyPage> },
+      { path: '/forum/:id',                    element: <LazyPage><ForumThread /></LazyPage> },
 
       // Chat
-      { path: '/chat',                         element: <Chat /> },
+      { path: '/chat',                         element: <LazyPage><Chat /></LazyPage> },
 
       // Resume & Interview
-      { path: '/resume',                       element: <ResumeBuilder /> },
+      { path: '/resume',                       element: <LazyPage><ResumeBuilder /></LazyPage> },
 
       // Profile & Certificates
-      { path: '/profile',                      element: <Profile /> },
-      { path: '/profile/:userId',              element: <Profile /> },
-      { path: '/certificates',                 element: <Certificates /> },
+      { path: '/profile',                      element: <LazyPage><Profile /></LazyPage> },
+      { path: '/profile/:userId',              element: <LazyPage><Profile /></LazyPage> },
+      { path: '/certificates',                 element: <LazyPage><Certificates /></LazyPage> },
 
       // Referral & Badges
-      { path: '/referral',                     element: <Referral /> },
-      { path: '/badges',                       element: <Badges /> },
+      { path: '/referral',                     element: <LazyPage><Referral /></LazyPage> },
+      { path: '/badges',                       element: <LazyPage><Badges /></LazyPage> },
 
       // Billing
-      { path: '/billing',                      element: <Billing /> },
+      { path: '/billing',                      element: <LazyPage><Billing /></LazyPage> },
     ],
   },
 
@@ -163,7 +199,7 @@ export const appRoutes = [
     path: '/admin',
     element: (
       <ProtectedRoute roles={['admin']}>
-        <Admin />
+        <LazyPage><Admin /></LazyPage>
       </ProtectedRoute>
     ),
   },

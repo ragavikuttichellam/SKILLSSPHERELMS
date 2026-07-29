@@ -108,18 +108,29 @@ export default function CodingProblem() {
   const [runLoading, setRunLoading] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadChallenge = () => {
+    setLoading(true);
+    setError('');
+    api.get(`/coding/challenges/${id}`)
+      .then(r => {
+        const challengeData = r.data?.data ?? r.data;
+        setChallenge(challengeData);
+        // Set starter code for detected language
+        const lang = challengeData.language || 'javascript';
+        setLanguage(lang);
+        setCode(challengeData.starterCode || STARTER_CODE[lang] || STARTER_CODE.javascript);
+      })
+      .catch((err) => {
+        setChallenge(null);
+        setError(err.response?.data?.message || 'Unable to load challenge.');
+      })
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    api.get(`/coding/${id}`)
-      .then(r => {
-        setChallenge(r.data);
-        // Set starter code for detected language
-        const lang = r.data.language || 'javascript';
-        setLanguage(lang);
-        setCode(STARTER_CODE[lang] || STARTER_CODE.javascript);
-      })
-      .catch(() => setChallenge(SAMPLE_PROBLEM))
-      .finally(() => setLoading(false));
+    loadChallenge();
   }, [id]);
 
   const handleLanguageChange = (lang) => {
@@ -132,10 +143,10 @@ export default function CodingProblem() {
     setRunLoading(true);
     setResult(null);
     try {
-      const { data } = await api.post(`/coding/${id}/run`, { code, language, stdin });
-      setResult({ output: data.output, error: data.error, passed: !data.error });
+      const { data } = await api.post(`/coding/challenges/${id}/run`, { code, language, stdin });
+      setResult({ output: data.stdout, error: data.stderr, passed: !data.stderr });
     } catch (err) {
-      setResult({ error: err.response?.data?.error || 'Execution failed', passed: false });
+      setResult({ error: err.response?.data?.message || 'Execution failed', passed: false });
     } finally {
       setRunLoading(false);
     }
@@ -145,8 +156,8 @@ export default function CodingProblem() {
     setSubmitLoading(true);
     setResult(null);
     try {
-      const { data } = await api.post(`/coding/${id}/submit`, { code, language });
-      setResult({ ...data, passed: data.allPassed });
+      const { data } = await api.post(`/coding/challenges/${id}/submit`, { code, language });
+      setResult({ ...data, passed: data.passed });
     } catch (err) {
       setResult({ error: err.response?.data?.message || 'Submission failed', passed: false });
     } finally {
@@ -154,11 +165,30 @@ export default function CodingProblem() {
     }
   };
 
-  const DIFF_COLORS = { Easy: 'text-emerald-400 bg-emerald-400/10', Medium: 'text-amber-400 bg-amber-400/10', Hard: 'text-red-400 bg-red-400/10' };
+  const DIFF_COLORS = {
+    easy: 'text-emerald-400 bg-emerald-400/10',
+    medium: 'text-amber-400 bg-amber-400/10',
+    hard: 'text-red-400 bg-red-400/10'
+  };
 
   if (loading) return (
     <div className="flex h-[calc(100vh-56px)] items-center justify-center">
       <Loader2 size={24} className="animate-spin text-indigo-400" />
+    </div>
+  );
+
+  if (error) return (
+    <div className="flex h-[calc(100vh-56px)] items-center justify-center px-4">
+      <div className="max-w-md rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center">
+        <p className="text-sm font-semibold text-red-200">{error}</p>
+        <button
+          type="button"
+          onClick={loadChallenge}
+          className="mt-4 rounded-lg border border-red-300/20 px-4 py-2 text-sm font-semibold text-red-100 transition hover:bg-red-500/10"
+        >
+          Retry
+        </button>
+      </div>
     </div>
   );
 
@@ -173,8 +203,8 @@ export default function CodingProblem() {
         {/* Title + badges */}
         <div className="mb-4">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${DIFF_COLORS[challenge?.difficulty] || DIFF_COLORS.Easy}`}>
-              {challenge?.difficulty || 'Easy'}
+            <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${DIFF_COLORS[challenge?.difficulty] || DIFF_COLORS.easy}`}>
+              <span className="capitalize">{challenge?.difficulty || 'easy'}</span>
             </span>
             <span className="rounded-md bg-white/5 px-2 py-0.5 text-xs font-medium text-slate-400 uppercase">
               {challenge?.language || 'javascript'}
@@ -259,16 +289,3 @@ export default function CodingProblem() {
     </div>
   );
 }
-
-const SAMPLE_PROBLEM = {
-  title: 'Reverse a string (JS)',
-  difficulty: 'Easy',
-  language: 'javascript',
-  description: 'Read a line from stdin and print it reversed.',
-  estimatedMinutes: 10,
-  tags: ['strings'],
-  testCases: [
-    { input: 'hello', hidden: false },
-    { input: 'SkillSphere', hidden: false },
-  ],
-};

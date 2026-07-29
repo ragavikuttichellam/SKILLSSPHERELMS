@@ -167,8 +167,11 @@ router.post('/forgot-password',
 
       // Always respond with the same message — don't leak whether the address exists.
       // In dev, also log the token since SMTP may not be configured.
-      const devHint = (env.NODE_ENV !== 'production') ? { resetToken } : {};
-      res.json({ message: 'If that email is registered, a password reset link has been sent.', ...devHint });
+      if (user && env.NODE_ENV !== 'production' && env.CLIENT_URL?.startsWith('http://localhost')) {
+        console.debug(`[auth] localhost password reset token for ${email}: ${resetToken}`);
+      }
+
+      res.json({ message: 'If that email is registered, a password reset link has been sent.' });
     } catch (error) {
       next(error);
     }

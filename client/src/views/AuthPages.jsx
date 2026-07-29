@@ -73,9 +73,6 @@ function Field({ label, badge, children }) {
 const inputCls =
   'w-full rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white placeholder-slate-600 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40';
 
-const selectCls =
-  'w-full rounded-md border border-white/10 bg-[#0d0e1a] px-3 py-2.5 text-sm text-white outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/40 cursor-pointer';
-
 /* ─── Register ───────────────────────────────────────────────────────────── */
 export function Register() {
   const dispatch = useDispatch();
@@ -83,7 +80,6 @@ export function Register() {
   const { loading } = useSelector((s) => s.auth);
 
   const [form, setForm] = useState({
-    role: 'student',
     name: '',
     email: '',
     password: '',
@@ -107,7 +103,6 @@ export function Register() {
           name: form.name.trim(),
           email: form.email.trim().toLowerCase(),
           password: form.password,
-          role: form.role,
           ...(form.referralCode.trim() && { referralCode: form.referralCode.trim() }),
         })
       ).unwrap();
@@ -124,15 +119,6 @@ export function Register() {
       subtitle="Join 12,000+ learners building real-world skills"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Role */}
-        <Field label="I am a">
-          <select className={selectCls} value={form.role} onChange={set('role')}>
-            <option value="student">Student</option>
-            <option value="trainer">Trainer</option>
-            <option value="recruiter">Recruiter</option>
-          </select>
-        </Field>
-
         {/* Full name */}
         <Field label="Full name">
           <input
@@ -318,20 +304,19 @@ export function Login() {
 /* ─── Forgot password ────────────────────────────────────────────────────── */
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
-  const [state, setState] = useState({ loading: false, message: '', token: '', error: '' });
+  const [state, setState] = useState({ loading: false, message: '', error: '' });
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setState({ loading: true, message: '', token: '', error: '' });
+    setState({ loading: true, message: '', error: '' });
     try {
       const { data } = await api.post('/auth/forgot-password', { email });
-      setState({ loading: false, message: data.message, token: data.resetToken || '', error: '' });
+      setState({ loading: false, message: data.message, error: '' });
       setEmail('');
     } catch (err) {
       setState({
         loading: false,
         message: '',
-        token: '',
         error: err.response?.data?.message || 'Unable to generate reset link.',
       });
     }
@@ -346,11 +331,6 @@ export function ForgotPassword() {
         {state.message && (
           <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
             {state.message}
-          </div>
-        )}
-        {state.token && (
-          <div className="rounded-md border border-indigo-500/20 bg-indigo-500/10 p-3 font-mono text-xs text-indigo-200 break-all">
-            Dev reset token: {state.token}
           </div>
         )}
         {state.error && (

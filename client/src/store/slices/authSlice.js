@@ -9,7 +9,13 @@ const getErrorMessage = (error, fallback) =>
 
 // Returns the correct post-login route for the user's role.
 export function roleHomePath(user) {
-  return user?.role === 'admin' ? '/admin' : '/dashboard';
+  const paths = {
+    admin: '/admin',
+    trainer: '/trainer',
+    recruiter: '/recruiter',
+    student: '/dashboard',
+  };
+  return paths[user?.role] || '/dashboard';
 }
 
 // ── Thunks ────────────────────────────────────────────────────────────────────
